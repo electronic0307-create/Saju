@@ -449,3 +449,95 @@ body.unlocked .lock-overlay { display: none; }
   .sample .sp { width: 38px; }
   .sample-pillars { flex: 0 0 auto; }
 }
+
+/* ============================================================
+   사주 점수표 + 4컷 웹툰 (2026-11-28 추가)
+   ============================================================ */
+/* ---------- 점수표 ---------- */
+.score-hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.score-ring { position: relative; width: 132px; height: 132px; flex: 0 0 auto; }
+.score-ring svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 18px rgba(217, 179, 108, .22)); }
+.score-num {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1;
+}
+.score-num b { font-family: var(--serif); font-size: 40px; letter-spacing: -.03em; color: var(--gold-2); }
+.score-num span { font-size: 10.5px; color: var(--muted-2); margin-top: 4px; letter-spacing: .06em; }
+.score-hero-txt { flex: 1 1 190px; min-width: 0; }
+.score-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge-top {
+  font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  color: #B9CBF5; background: rgba(108, 143, 224, .16); border: 1px solid rgba(108, 143, 224, .32);
+}
+.badge-grade {
+  font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  color: #241A05; background: linear-gradient(135deg, #F6E3B4, #D6AC61);
+}
+.score-sub { font-size: 13px; color: var(--muted); margin: 9px 0 10px; line-height: 1.6; }
+.score-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.score-tag {
+  font-size: 11px; color: var(--muted); background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .07); border-radius: 8px; padding: 3px 7px;
+}
+.score-tag b { color: var(--gold-2); font-variant-numeric: tabular-nums; }
+
+.area-list { margin-top: 20px; display: grid; gap: 15px; }
+.area-top { display: flex; align-items: center; gap: 8px; }
+.area-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.area-tag { font-size: 10.5px; color: var(--muted-2); border: 1px solid rgba(255, 255, 255, .08); border-radius: 999px; padding: 2px 8px; }
+.area-score { margin-left: auto; font-family: var(--serif); font-size: 21px; line-height: 1; font-variant-numeric: tabular-nums; }
+.area-score i { font-style: normal; font-family: var(--sans); font-size: 10.5px; color: var(--muted-2); margin-left: 2px; }
+.t-hi { color: #9BD9B8; } .t-mid { color: var(--gold-2); } .t-lo { color: #F0A99C; }
+.gauge { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: hidden; margin-top: 9px; }
+.gauge i { display: block; height: 100%; border-radius: 999px; transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+.g-hi { background: linear-gradient(90deg, #3E8F68, #9BE7BE); }
+.g-mid { background: linear-gradient(90deg, #C1934A, #F3E2B8); }
+.g-lo { background: linear-gradient(90deg, #A94A3F, #F0A99C); }
+.area-cmt { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.68; }
+.score-foot { font-size: 11px; color: var(--muted-2); margin: 18px 0 0; line-height: 1.65; }
+
+/* ---------- 4컷 웹툰 ---------- */
+.toon { display: grid; gap: 14px; }
+@media (min-width: 760px) { .toon { grid-template-columns: 1fr 1fr; } }
+.cut {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px;
+  background: rgba(255, 255, 255, .02);
+}
+.cut-art { position: relative; aspect-ratio: 8 / 5; background: #05070C; overflow: hidden; }
+.toon-svg { display: block; width: 100%; height: 100%; }
+.cut-badge {
+  position: absolute; left: 10px; top: 10px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .06em; color: #241A05; padding: 3px 9px; border-radius: 999px;
+  background: linear-gradient(135deg, #F6E3B4, #D6AC61);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .9);
+}
+.cut-body { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.cut-head h4 { font-family: var(--serif); font-size: 15.5px; margin: 0 0 3px; letter-spacing: -.01em; }
+.cut-cap { font-size: 10.5px; color: var(--gold); letter-spacing: .02em; }
+.cut-narr { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.72; }
+.bubbles { display: grid; gap: 9px; margin-top: 3px; }
+.bubble {
+  position: relative; font-size: 13px; color: var(--text); line-height: 1.55;
+  border-radius: 14px; padding: 9px 12px 10px;
+  border: 1px solid var(--gold-dim); background: #181F31;
+}
+.bubble::after {
+  content: ''; position: absolute; left: 18px; bottom: -6px; width: 11px; height: 11px;
+  background: #181F31; border-right: 1px solid var(--gold-dim); border-bottom: 1px solid var(--gold-dim);
+  transform: rotate(45deg);
+}
+.bubble .b-who { display: block; font-size: 10px; color: var(--gold); letter-spacing: .08em; margin-bottom: 2px; }
+.bubble.think {
+  border: 1px dashed rgba(255, 255, 255, .22); background: #121824;
+  color: #D6D3CB; font-style: italic;
+}
+.bubble.think::after { background: #121824; border-color: rgba(255, 255, 255, .22); }
+.bubble.think .b-who { color: var(--muted-2); }
+.bubble.shout {
+  background: linear-gradient(135deg, rgba(243, 226, 184, .2), rgba(193, 147, 74, .08));
+  border-color: var(--gold); font-weight: 700; color: var(--gold-2);
+}
+.bubble.shout::after { background: #241E12; border-color: var(--gold); }
+.cut-foot { margin-top: auto; padding-top: 4px; font-size: 10.5px; color: var(--muted-2); }
+.toon-closing { text-align: center; font-size: 12px; color: var(--gold); margin: 18px 0 0; letter-spacing: .02em; }

@@ -10,7 +10,7 @@ const stemOf = g => STEMS.find(s => s.kor === GAN_KOR[g]);
 const branchOf = z => BRANCHES.find(b => b.han === z);
 
 /* ---------- 십성별 세운/월운 문장 풀 ---------- */
-const SIPSUNG_FLOW = {
+export const SIPSUNG_FLOW = {
   비견: {
     keywords: ['내 힘', '독립', '경쟁'],
     year: [
@@ -143,7 +143,7 @@ const SIPSUNG_FLOW = {
   }
 };
 
-const DAEUN_FLOW = {
+export const DAEUN_FLOW = {
   비견: ['내 힘으로 판을 짜는 10년이에요. 동업보다 독립이 맞고, 내 이름으로 남는 일을 만들기 좋아요. 사람과 돈을 동시에 챙기려다 둘 다 놓칠 수 있으니 순서를 정하세요.',
     '주도권이 내게 오는 10년이에요. 남 밑에서 배우던 것을 직접 해볼 기회가 생겨요. 초반 3년에 기반을 잡으면 뒤가 편해요.'],
   겁재: ['경쟁이 많은 10년이에요. 라이벌이 생기고 이해관계가 엉키기 쉬워요. 계약서와 지분을 처음부터 명확히 하는 습관이 이 10년을 지켜줘요.',
@@ -191,6 +191,8 @@ const SIPSUNG_KEYWORD = {
   편관: ['책임', '추진', '승부'], 정관: ['신뢰', '원칙', '안정'], 편인: ['직관', '몰입', '통찰'], 정인: ['배움', '포용', '보호']
 };
 
+const SEASON_LINE = { 寅: '봄 문턱', 卯: '봄 한복판', 辰: '늦봄', 巳: '초여름', 午: '한여름', 未: '늦여름', 申: '가을 초입', 酉: '가을 한복판', 戌: '늦가을', 亥: '겨울 문턱', 子: '겨울 한복판', 丑: '늦겨울' };
+
 const MATCH_EL = { 목: '물·흙이 많은 사람', 화: '나무·불이 많은 사람', 토: '불·금이 많은 사람', 금: '흙·물이 많은 사람', 수: '금·나무가 많은 사람' };
 
 /* ---------- 유틸 ---------- */
@@ -201,6 +203,14 @@ function pickN(rng, arr, n) {
   return out;
 }
 function j(...parts) { return parts.filter(Boolean).join(' '); }
+
+/** 받침에 맞춰 서술격 조사: copula('강물') → '이에요', copula('나무') → '예요' */
+export function copula(word) {
+  const w = String(word);
+  const code = w.charCodeAt(w.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return '예요';
+  return (code - 0xac00) % 28 !== 0 ? '이에요' : '예요';
+}
 
 /** 받침에 맞춰 조사 붙이기: josa('목','이가') → '목이' */
 export function josa(word, type) {
@@ -306,9 +316,20 @@ export function buildReport(chart) {
   /* 2. 성격 팩폭 */
   const personality = [];
   personality.push({
+    h: '도사님의 썰 — 이 사주를 한 장면으로',
+    body: [
+      pick(rng, [
+        `자, 커피 한 잔 놓고 얘기해볼까요. ${name} 사주는 겉으로 보이는 것보다 안이 훨씬 재밌는 사주예요.`,
+        `이 사주, 처음엔 조용해 보이는데 한 겹 벗기면 이야기가 나와요. 하나씩 풀어볼게요.`,
+        `미리 말하면 ${name} 사주는 '${headlineTitle}' — 이 한마디로 요약돼요. 나머지는 그 이유를 설명하는 과정이고요.`
+      ]),
+      `${SEASON_LINE[chart.pillars[1].zhi]}에 태어나 ${chart.dayGan}(${GAN_KOR[chart.dayGan]})의 중심을 받았어요. ${stem.strength}`
+    ]
+  });
+  personality.push({
     h: '타고난 기질',
     body: [
-      `${name}${chart.meta.name ? '님' : ''}의 중심은 ${chart.dayGan}(${GAN_KOR[chart.dayGan]}) 일간, ${stem.image}예요. ${stem.strength}`,
+      `${name}${chart.meta.name ? '님' : ''}의 중심은 ${chart.dayGan}(${GAN_KOR[chart.dayGan]}) 일간, ${stem.image}${copula(stem.image)}. ${stem.strength}`,
       `일지가 ${branch.animal}(${chart.dayZhi}) 자리라서 ${branch.traits}. 겉으로는 ${pick(rng, ['부드러워 보여도', '조용해 보여도', '편해 보여도', '차분해 보여도'])} 속에 자기 기준이 확실해요.`
     ]
   });
@@ -343,6 +364,7 @@ export function buildReport(chart) {
   const gwan = (sc['정관'] || 0) + (sc['편관'] || 0);
   const jae = (sc['정재'] || 0) + (sc['편재'] || 0);
   const loveBody = [
+    pick(rng, ['연애 얘기부터 할까요. 이건 사주에서 제일 솔직한 부분이에요.', '연애는 사주가 다 말해줘요. 숨겨봐야 티가 나죠.', '좋아하는 사람 앞에서 어떤 사람인지, 사주에 다 적혀 있어요.']),
     `${branch.animal}(${chart.dayZhi}) 일지의 연애 스타일 — ${branch.love}. ${ilju.love}.`,
     dohwa.length
       ? `${dohwa.map(d => d.name + '살').join('·')}이 있어 사람을 끄는 힘이 좋아요. 인기가 많은 만큼 '누가 진짜인지' 고르는 눈이 필요해요.`
@@ -359,6 +381,7 @@ export function buildReport(chart) {
   const mScore = moneyScore(chart, strength);
   const moneyGrade = mScore >= 75 ? '큰 그릇' : mScore >= 60 ? '꾸준한 그릇' : '모으는 그릇';
   const moneyBody = [
+    pick(rng, ['돈 얘기, 솔직하게 갑니다.', '재물은 사주에서 제일 현실적인 부분이에요. 희망 섞지 않고 말할게요.', '돈은 그릇만큼 들어와요. 이 사주의 그릇부터 보죠.']),
     jae
       ? `재성이 ${jae}개 있어요. ${(sc['정재'] || 0) >= (sc['편재'] || 0) ? '정재가 중심이라 꾸준히 쌓는 방식이 맞아요. 월급·적립·계약처럼 정해진 돈이 잘 붙어요.' : '편재가 중심이라 크게 벌고 크게 쓰는 방식이 맞아요. 다만 손익 기록이 없으면 남는 게 없어요.'}`
       : '재성이 비어 있는 사주예요. 돈을 쫓기보다 잘하는 일에 몰입할 때 돈이 따라오는 구조예요. 시키는 일만 하면 돈이 안 붙어요.',
@@ -370,6 +393,7 @@ export function buildReport(chart) {
 
   /* 5. 직장 */
   const workBody = [
+    pick(rng, ['일 얘기로 넘어가면 — 이 사주는 어디서 힘을 쓰느냐가 반이에요.', "직장운은 '어디에 두느냐'보다 '어떻게 쓰느냐'가 커요.", '회사에서 어떤 사람으로 보이는지, 사주가 꽤 정확하게 말해줍니다.']),
     (sc['정관'] || 0) + (sc['편관'] || 0)
       ? `관성이 ${(sc['정관'] || 0) + (sc['편관'] || 0)}개예요. 조직에서 평가받고 자리를 잡는 힘이 있어요. ${strength.strong ? '다만 위에서 누르면 크게 반발하니, 실력으로 인정받는 자리를 고르세요.' : '압박이 오면 몸이 먼저 지치니, 무리한 목표보다 루틴을 지키세요.'}`
       : '관성이 비어 있어 정해진 틀 안에서 답답함을 느껴요. 자율성이 큰 조직이나 내 일을 만드는 쪽이 맞아요.',
@@ -379,6 +403,7 @@ export function buildReport(chart) {
 
   /* 6. 건강 */
   const healthBody = [
+    pick(rng, ['몸 얘기는 짧게, 대신 확실하게 할게요.', "건강은 사주에서 유일하게 '미리' 알 수 있는 부분이에요.", '아픈 데는 이유가 있어요. 오행이 어디로 쏠렸는지 보면 보여요.']),
     `오행에서 ${josa(strongEl, '이가')} ${elCount[strongEl]}개로 가장 많고, ${josa(weakEl, '은는')} ${elCount[weakEl]}개로 가장 적어요.`,
     OHAENG[strongEl].over,
     (noEl.length ? `특히 ${noEl.join('·')} 기운이 아예 없어요. ` : '') + `부족한 ${weakEl} 기운은 이렇게 채워보세요 — ${OHAENG[weakEl].fix}.`,

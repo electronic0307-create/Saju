@@ -5,13 +5,15 @@ import { computeChart, compatibility, CITIES } from './saju-engine.js';
 import { buildReport, buildCompatibility } from './saju-text.js';
 import { STEMS, BRANCHES, OHAENG, EL_COLOR, SINSAL, SIPSUNG } from './saju-data.js';
 import { aiAvailable, aiExplain } from './aiClient.js';
+import { scoreSaju } from './saju-score.js';
+import { buildWebtoon } from './saju-webtoon.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const state = {
   input: null, chart: null, report: null, unlocked: false,
-  theme: 'life', secondGender: 'M', compat: null
+  theme: 'life', secondGender: 'M', compat: null, score: null
 };
 
 /* ---------------- form ---------------- */
@@ -185,6 +187,14 @@ function render() {
       <span>${escapeHtml(meta.city)} 기준</span>
     </div>`;
 
+  /* 사주 점수표 */
+  const score = scoreSaju(c);
+  state.score = score;
+  $('#score-block').innerHTML = scoreHtml(score);
+
+  /* 4컷 웹툰 */
+  $('#webtoon-block').innerHTML = webtoonHtml(buildWebtoon(c, r, score));
+
   /* chart */
   $('#chart-note').textContent = meta.timeKnown ? '4주 8자' : '3주 6자 (시간 모름)';
   let chartHtml = '<div class="rh"></div>' + c.pillars.map(p => `<div class="ph">${p.pos}</div>`).join('');
@@ -323,6 +333,69 @@ function render() {
 
 function cardHtml(title, body, extra) {
   return `<div class="block-head"><h3>${title}</h3></div>${body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}${extra}`;
+}
+
+/* ---------------- 사주 점수표 ---------------- */
+function scoreHtml(s) {
+  const R = 54, C = 2 * Math.PI * R;
+  const arc = ((s.total / 100) * C).toFixed(1);
+  const tone = s.total >= 84 ? 'hi' : s.total >= 74 ? 'mid' : 'lo';
+  const bandOf = v => (v >= 82 ? 'hi' : v >= 70 ? 'mid' : 'lo');
+  return `
+  <div class="block-head"><h3>사주 점수표</h3><span class="note">오행 균형 · 용신 · 2027 세운 반영</span></div>
+  <div class="score-hero">
+    <div class="score-ring t-${tone}">
+      <svg viewBox="0 0 132 132" aria-hidden="true">
+        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#F6E3B4"/><stop offset=".6" stop-color="#DDB56B"/><stop offset="1" stop-color="#C1934A"/>
+        </linearGradient></defs>
+        <circle cx="66" cy="66" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
+        <circle cx="66" cy="66" r="54" fill="none" stroke="url(#ringGrad)" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="${arc} ${C.toFixed(1)}" transform="rotate(-90 66 66)"/>
+      </svg>
+      <div class="score-num"><b>${s.total}</b><span>/ 100</span></div>
+    </div>
+    <div class="score-hero-txt">
+      <div class="score-badges">
+        <span class="badge-top">상위 ${s.topPct}%</span>
+        <span class="badge-grade">${s.grade} · ${escapeHtml(s.gradeName)}</span>
+      </div>
+      <p class="score-sub">${escapeHtml(s.sub)}</p>
+      <div class="score-tags">${s.areas.map(a => `<span class="score-tag">${a.icon} ${a.label} <b>${a.score}</b></span>`).join('')}</div>
+    </div>
+  </div>
+  <div class="area-list">
+    ${s.areas.map(a => `
+      <div class="area">
+        <div class="area-top">
+          <span class="area-name">${a.icon} ${a.label}</span>
+          <span class="area-tag">${escapeHtml(a.tag)}</span>
+          <span class="area-score t-${bandOf(a.score)}">${a.score}<i>점</i></span>
+        </div>
+        <div class="gauge"><i class="g-${bandOf(a.score)}" style="width:${a.score}%"></i></div>
+        <p class="area-cmt">${escapeHtml(a.comment)}</p>
+      </div>`).join('')}
+  </div>
+  <p class="score-foot">점수는 원국 오행 균형 · 신강약 · 용신 · 2027 정미년 합충으로 계산한 재미용 지표예요. 같은 생년월일시면 항상 같은 점수가 나옵니다.</p>`;
+}
+
+/* ---------------- 4컷 웹툰 ---------------- */
+function webtoonHtml(w) {
+  return `
+  <div class="block-head"><h3>내 사주 4컷 웹툰</h3><span class="note">${escapeHtml(w.tagline)}</span></div>
+  <div class="toon">
+    ${w.cuts.map(c => `
+    <article class="cut" data-cut="${c.no}">
+      <div class="cut-art">${c.art}<span class="cut-badge">${escapeHtml(c.badge)}</span></div>
+      <div class="cut-body">
+        <div class="cut-head"><h4>${c.no}컷 · ${escapeHtml(c.title)}</h4><span class="cut-cap">${escapeHtml(c.caption)}</span></div>
+        ${c.narr.map(p => `<p class="cut-narr">${escapeHtml(p)}</p>`).join('')}
+        <div class="bubbles">${c.bubbles.map(b => `<div class="bubble ${b.kind}"><span class="b-who">${escapeHtml(b.who)}</span>${escapeHtml(b.text)}</div>`).join('')}</div>
+        <span class="cut-foot">${escapeHtml(c.foot)}</span>
+      </div>
+    </article>`).join('')}
+  </div>
+  <p class="toon-closing">${escapeHtml(w.closing)}</p>`;
 }
 
 function drawRadar(count) {
