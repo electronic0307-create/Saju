@@ -1,0 +1,14 @@
+{
+  "name": "sajugak",
+  "version": "1.0.0",
+  "private": true,
+  "description": "사주각 — 24절기·진태양시 보정 만세력 기반 AI 사주 리포트 (정적 웹앱)",
+  "scripts": {
+    "dev": "npx --yes serve . -l 5173",
+    "start": "python3 -m http.server 5173",
+    "test:engine": "python3 tests/webcheck.py /tests/engine.test.html --text",
+    "test:crosscheck": "python3 tests/crosscheck.py"
+  },
+  "keywords": ["saju", "manseryeok", "fortune", "korean", "static-site"],
+  "license": "MIT"
+}

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>사주각 — AI 사주 리포트 | 2027 정미년, 내 여덟 글자</title>
+<meta name="description" content="생년월일시만 넣으면 30초. 24절기와 진태양시까지 보정한 만세력으로 원국을 만들고, AI가 내 사주를 가장 정확하고 재미있게 풀어냅니다.">
+<meta property="og:title" content="사주각 — AI 사주 리포트">
+<meta property="og:description" content="24절기·진태양시 보정 만세력으로 보는 내 사주. 2027 정미년 월별 운세까지.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230C101B'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23D9B36C' font-family='serif'%3E四%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="assets/js/lunar.js"></script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><span class="han">四柱閣</span><span class="kor">사주각</span></a>
+    <nav class="nav-links">
+      <a href="#input">사주 보기</a>
+      <a href="#how">이용 방법</a>
+      <a href="#pricing">무료·유료 안내</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= LANDING ================= -->
+  <section id="view-landing">
+    <div class="hero wrap">
+      <div class="hero-art" aria-hidden="true"></div>
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow"><i class="dot"></i>2027 정미년 · 24절기 만세력</span>
+          <h1 class="hero-title">여덟 글자에 담긴<br><em>당신의 30년</em></h1>
+          <p class="lede">
+            생년월일시만 넣으면 <b>30초</b>. 24절기 절입 시각과 진태양시까지 보정한 만세력으로
+            원국을 만들고, AI가 <b>당신만의 언어</b>로 성격·연애·재물·2027년 흐름을 풀어냅니다.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="#input">무료로 내 사주 보기 →</a>
+            <a class="btn ghost" href="#how">어떻게 보나요?</a>
+          </div>
+          <ul class="trust">
+            <li>절입 시각 반영</li>
+            <li>진태양시 보정</li>
+            <li>음양력 변환 검증</li>
+            <li>서버 전송 없음</li>
+          </ul>
+
+          <div class="sample">
+            <div class="sample-pillars" aria-hidden="true">
+              <div class="sp"><span>년</span><b>庚</b><i>辰</i></div>
+              <div class="sp"><span>월</span><b>己</b><i>卯</i></div>
+              <div class="sp day"><span>일</span><b>甲</b><i>子</i></div>
+              <div class="sp"><span>시</span><b>庚</b><i>午</i></div>
+            </div>
+            <div>
+              <p class="sample-t">무료로 받는 것</p>
+              <p class="sample-d">원국표 · 오행 밸런스 · 성격 팩폭 · 연애/재물/직장 핵심 · 2027 키워드</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-col" id="input">
+          <div class="themes" id="themes">
+            <button class="theme active" data-theme="life">평생 총운</button>
+            <button class="theme" data-theme="year">2027 정미년</button>
+            <button class="theme" data-theme="love">연애·궁합</button>
+            <button class="theme" data-theme="money">재물·직장운</button>
+          </div>
+          <div class="card form-card">
+          <div class="form-head">
+            <h2>내 사주 입력</h2>
+            <span>무료 · 회원가입 없음</span>
+          </div>
+
+          <div class="field">
+            <label for="name">이름 <span style="color:var(--muted-2)">(선택)</span></label>
+            <input class="input" id="name" type="text" placeholder="예: 김민준" maxlength="12" autocomplete="name">
+          </div>
+
+          <div class="field">
+            <label>생년월일</label>
+            <div class="row-2">
+              <input class="input" id="birth-date" type="date" min="1900-01-01" max="2030-12-31" value="1996-05-15">
+              <div class="seg" id="cal-seg">
+                <button type="button" data-cal="solar" class="on">양력</button>
+                <button type="button" data-cal="lunar">음력</button>
+              </div>
+            </div>
+            <label class="check hidden" id="leap-wrap"><input type="checkbox" id="leap"> 윤달이에요</label>
+            <p class="hint" id="date-preview"></p>
+          </div>
+
+          <div class="field">
+            <label for="birth-time">태어난 시간</label>
+            <div class="row-3">
+              <input class="input" id="birth-time" type="time" value="10:30">
+              <div class="seg">
+                <button type="button" id="gender-m" class="on">남자</button>
+                <button type="button" id="gender-f">여자</button>
+              </div>
+            </div>
+            <label class="check"><input type="checkbox" id="time-unknown"> 시간을 몰라요 (3주로 봅니다)</label>
+            <p class="hint" id="time-preview"></p>
+          </div>
+
+          <div class="field">
+            <label for="city">태어난 곳</label>
+            <select class="input" id="city">
+              <optgroup label="수도권">
+                <option value="seoul" selected>서울</option>
+                <option value="incheon">인천</option>
+                <option value="suwon">수원</option>
+              </optgroup>
+              <optgroup label="충청">
+                <option value="daejeon">대전</option>
+                <option value="cheonan">천안</option>
+                <option value="asan">아산</option>
+                <option value="cheongju">청주</option>
+                <option value="sejong">세종</option>
+              </optgroup>
+              <optgroup label="경상">
+                <option value="busan">부산</option>
+                <option value="daegu">대구</option>
+                <option value="ulsan">울산</option>
+                <option value="changwon">창원</option>
+                <option value="jinju">진주</option>
+                <option value="gimhae">김해</option>
+                <option value="pohang">포항</option>
+              </optgroup>
+              <optgroup label="전라·광주">
+                <option value="gwangju">광주</option>
+                <option value="jeonju">전주</option>
+                <option value="yeosu">여수</option>
+                <option value="mokpo">목포</option>
+              </optgroup>
+              <optgroup label="강원·제주">
+                <option value="gangneung">강릉</option>
+                <option value="wonju">원주</option>
+                <option value="jeju">제주</option>
+              </optgroup>
+              <optgroup label="해외">
+                <option value="tokyo">도쿄</option>
+                <option value="osaka">오사카</option>
+                <option value="beijing">베이징</option>
+                <option value="shanghai">상하이</option>
+                <option value="hanoi">하노이</option>
+                <option value="bangkok">방콕</option>
+                <option value="singapore">싱가포르</option>
+                <option value="dubai">두바이</option>
+                <option value="sydney">시드니</option>
+                <option value="london">런던</option>
+                <option value="paris">파리</option>
+                <option value="newyork">뉴욕</option>
+                <option value="la">LA</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <details class="advanced">
+            <summary>고급 설정 (정확도를 더 높이고 싶다면)</summary>
+            <div class="inner">
+              <label class="check"><input type="checkbox" id="true-solar" checked> 진태양시 보정 (출생지 경도 반영, 서울 −32분)</label>
+              <label class="check"><input type="checkbox" id="use-eot"> 균시차까지 보정 (정밀 시태양시)</label>
+              <div>
+                <label for="sect" style="font-size:12px;color:var(--muted-2)">23시 이후 출생 처리</label>
+                <select class="input" id="sect" style="margin-top:6px">
+                  <option value="2" selected>야자시설 — 23시 이후는 다음날 일주</option>
+                  <option value="1">조자시설 — 23시 이후도 당일 일주</option>
+                </select>
+              </div>
+              <p class="hint">서머타임(1987~88년, 1948~60년)은 적용하지 않습니다. 해당 기간 출생이라면 1시간을 빼고 입력하세요.</p>
+            </div>
+          </details>
+
+          <button class="btn primary block btn-submit" id="btn-submit">내 사주 펼치기</button>
+          <p class="form-note">입력한 정보는 서버로 보내지 않고 브라우저에서만 계산합니다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="section wrap" id="how">
+      <h2>사주각은 이렇게 다릅니다</h2>
+      <p class="sub">정확한 계산 위에, 읽고 싶은 문장을 얹었습니다.</p>
+      <div class="feature-grid">
+        <div class="feature">
+          <div class="ico">🧭</div>
+          <h3>계산은 흔들리지 않게</h3>
+          <p>24절기 절입 시각, 진태양시(경도·균시차), 음양력 변환, 야자시/조자시까지 선택해서 계산합니다. 원국과 보정 내역을 결과에 그대로 공개합니다.</p>
+        </div>
+        <div class="feature">
+          <div class="ico">🪞</div>
+          <h3>해석은 내 이야기처럼</h3>
+          <p>일간·일주·십성·오행·신살·대운을 조합해 문장을 만듭니다. 같은 생일이 아니면 같은 글이 나오지 않아요. 딱딱한 용어 나열은 없습니다.</p>
+        </div>
+        <div class="feature">
+          <div class="ico">🎴</div>
+          <h3>저장하고 자랑하기</h3>
+          <p>내 사주 카드를 이미지로 저장하고 링크로 공유하세요. 궁합은 두 사람만 넣으면 바로 나옵니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap">
+      <h2>30초면 끝</h2>
+      <p class="sub">가입도, 결제도 없이 먼저 확인하세요.</p>
+      <div class="steps">
+        <div class="step">
+          <h3>생년월일시 입력</h3>
+          <p>양력·음력, 시간 모름, 출생지까지. 시간을 모르면 3주로 봅니다.</p>
+        </div>
+        <div class="step">
+          <h3>원국과 무료 풀이 확인</h3>
+          <p>만세력 원국표 · 오행 밸런스 · 성격 팩폭 · 연애/재물/직장 핵심 · 2027 키워드까지 무료.</p>
+        </div>
+        <div class="step">
+          <h3>필요하면 상세 리포트</h3>
+          <p>2027 월별 12개월, 재물 터지는 달, 귀인·주의 달, 대운 상세는 1,900원.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="pricing">
+      <h2>무료로 주는 것, 돈 받는 것</h2>
+      <p class="sub">결제 전에 무엇을 받는지 정확히 알려드립니다.</p>
+      <div class="two-col">
+        <div class="mini-card">
+          <h5>무료</h5>
+          <p>· 만세력 원국표(4주 8자, 십성·12운성·지장간)</p>
+          <p>· 오행 밸런스와 부족·과다 처방</p>
+          <p>· 한 줄 캐릭터 + 성격 팩폭 리포트</p>
+          <p>· 연애 / 재물 / 직장 / 건강 핵심</p>
+          <p>· 2026·2027 키워드와 현재 대운</p>
+        </div>
+        <div class="mini-card">
+          <h5>상세 리포트 · 1,900원 <span class="grade">81% 할인</span></h5>
+          <p>· 2027 정미년 <b>월별 12개월</b> 상세 운세와 점수</p>
+          <p>· 재물이 터지는 달 · 귀인 받는 달 · 주의할 달</p>
+          <p>· 앞으로 5개 대운 상세 해설</p>
+          <p>· 평생 재물 그릇 · 인연 시기 · 직업 확장</p>
+          <p style="color:var(--muted-2)">결제 후 30일 열람 · 같은 입력으로 재열람 가능</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="faq">
+      <h2>자주 묻는 질문</h2>
+      <div class="faq" style="margin-top:20px">
+        <details><summary>정말 정확한가요?</summary><p>년주·월주는 24절기 절입 시각을 기준으로 계산하고, 일주는 60갑자 순환, 시주는 출생지 경도로 보정합니다. 검증된 만세력 라이브러리(lunar-javascript)를 사용하며, 포스텔러 기준 검증값과 무작위 78건 교차검증을 통과했습니다. 결과 하단에 계산 근거(음력·절입 시각·보정값)를 표시합니다.</p></details>
+        <details><summary>태어난 시간을 모르면요?</summary><p>'시간을 몰라요'를 체크하면 시주를 제외한 3주로 봅니다. 시주가 빠지면 오행 비율과 세부 풀이의 정밀도는 낮아지지만, 일간·일주·월지 중심의 핵심 해석은 그대로 볼 수 있습니다.</p></details>
+        <details><summary>음력·윤달도 되나요?</summary><p>됩니다. 음력을 선택하면 윤달 체크가 나타나고, 음력 날짜를 양력으로 변환한 뒤 절기 기준으로 원국을 계산합니다.</p></details>
+        <details><summary>결제는 실제로 되나요?</summary><p>지금은 프로토타입이라 실제 결제가 이뤄지지 않습니다. '결제 테스트'를 누르면 상세 리포트가 열리고, '오픈 알림'을 누르면 알림 신청으로 기록됩니다.</p></details>
+        <details><summary>입력한 정보는 어디로 가나요?</summary><p>서버로 전송되지 않고 브라우저 안에서만 계산됩니다. 공유 링크를 직접 만들 때만 생년월일 정보가 주소에 담깁니다.</p></details>
+      </div>
+    </section>
+  </section>
+
+  <!-- ================= RESULT ================= -->
+  <section id="view-result" class="result">
+    <div class="wrap narrow">
+      <div class="result-head" id="result-head"></div>
+
+      <div class="card block" id="chart-block">
+        <div class="block-head"><h3>만세력 원국</h3><span class="note" id="chart-note"></span></div>
+        <div class="chart" id="chart"></div>
+        <div class="janggan" id="janggan"></div>
+        <div class="meta-row" id="calc-note" style="justify-content:flex-start;margin-top:14px"></div>
+      </div>
+
+      <div class="card block">
+        <div class="block-head"><h3>오행 밸런스</h3><span class="note" id="el-note"></span></div>
+        <div class="el-layout">
+          <div class="bars" id="el-bars"></div>
+          <svg class="radar" id="radar" viewBox="0 0 200 200" aria-label="오행 레이더 차트"></svg>
+        </div>
+        <div class="advice" id="el-advice"></div>
+      </div>
+
+      <div class="card block">
+        <div class="block-head"><h3>십성 구조</h3><span class="note" id="ss-note"></span></div>
+        <div class="sipsung-bars" id="ss-bars"></div>
+        <div class="chips" id="sinsal" style="margin-top:16px"></div>
+        <div class="sinsal-list" id="sinsal-list"></div>
+      </div>
+
+      <div class="card block">
+        <div class="ai-title">AI 사주 리포트</div>
+        <div id="ai-personality"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card block" id="love-card"></div>
+        <div class="card block" id="money-card"></div>
+      </div>
+      <div class="two-col">
+        <div class="card block" id="work-card"></div>
+        <div class="card block" id="health-card"></div>
+      </div>
+
+      <div class="card block" id="year-block">
+        <div class="block-head"><h3>2026 → 2027 흐름</h3><span class="note">세운</span></div>
+        <div id="years"></div>
+      </div>
+
+      <div class="card block">
+        <div class="block-head"><h3>대운 타임라인</h3><span class="note" id="daeun-note"></span></div>
+        <div class="daeun" id="daeun"></div>
+        <p style="font-size:13px;color:var(--muted);margin:6px 0 0" id="daeun-now"></p>
+      </div>
+
+      <!-- 유료: 2027 월별 -->
+      <div class="card block locked" id="paid-months">
+        <div class="block-head"><h3>2027 정미년 월별 상세</h3><span class="note">상세 리포트</span></div>
+        <div class="content">
+          <div class="month-grid" id="month-grid"></div>
+          <div class="month-detail" id="month-detail"></div>
+        </div>
+        <div class="lock-overlay">
+          <div class="lock-ico">🔒</div>
+          <h4>12개월 흐름이 잠겨 있어요</h4>
+          <p>월별 점수·할 일·주의할 일과 재물이 터지는 달까지 한 번에.</p>
+          <button class="btn primary small open-paywall">1,900원으로 열기</button>
+        </div>
+      </div>
+
+      <!-- 유료: 재물/귀인/주의 -->
+      <div class="card block locked" id="paid-highlights">
+        <div class="block-head"><h3>재물·귀인·주의 달</h3><span class="note">상세 리포트</span></div>
+        <div class="content" id="highlights"></div>
+        <div class="lock-overlay">
+          <div class="lock-ico">🔒</div>
+          <h4>돈이 들어오는 달, 조심할 달</h4>
+          <p>2027년 재물 타이밍과 귀인·주의 달을 짚어드려요.</p>
+          <button class="btn primary small open-paywall">1,900원으로 열기</button>
+        </div>
+      </div>
+
+      <!-- 유료: 대운/평생 -->
+      <div class="card block locked" id="paid-daeun">
+        <div class="block-head"><h3>평생 대운 상세</h3><span class="note">상세 리포트</span></div>
+        <div class="content" id="daeun-detail"></div>
+        <div class="lock-overlay">
+          <div class="lock-ico">🔒</div>
+          <h4>앞으로 50년의 큰 흐름</h4>
+          <p>대운 5개 해설 + 평생 재물·인연·직업 확장.</p>
+          <button class="btn primary small open-paywall">1,900원으로 열기</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn ghost small" id="btn-card">🎴 사주 카드 저장</button>
+        <button class="btn ghost small" id="btn-share">🔗 링크 공유</button>
+        <button class="btn ghost small" id="btn-compat">💞 궁합 보기</button>
+        <button class="btn ghost small" id="btn-reset">↺ 다시 하기</button>
+      </div>
+      <p class="disclaimer">사주는 재미와 자기 이해를 위한 참고 자료입니다. 투자·의료·계약 같은 중요한 결정은 전문가와 상의하세요. 계산 결과는 입력한 생년월일시와 설정에 따라 달라집니다.</p>
+    </div>
+  </section>
+
+  <!-- ================= COMPAT ================= -->
+  <section id="view-compat" class="result">
+    <div class="wrap narrow">
+      <div class="result-head">
+        <div class="who">궁합 테스트</div>
+        <h2>우리는 얼마나<br>맞을까?</h2>
+        <p class="oneline">두 사람의 일간·일지·오행을 겹쳐 봅니다. 상대방 생년월일시만 넣으면 돼요.</p>
+      </div>
+
+      <div class="card compat-form">
+        <div class="field">
+          <label for="c-name">상대방 이름 (선택)</label>
+          <input class="input" id="c-name" type="text" placeholder="예: 황서영" maxlength="12">
+        </div>
+        <div class="field">
+          <label>상대방 생년월일</label>
+          <input class="input" id="c-date" type="date" min="1900-01-01" max="2030-12-31" value="2001-05-20">
+        </div>
+        <div class="field">
+          <label for="c-time">상대방 태어난 시간</label>
+          <div class="row-3">
+            <input class="input" id="c-time" type="time" value="10:00">
+            <div class="seg" id="c-gender-seg">
+              <button type="button" data-g="M" class="on">남자</button>
+              <button type="button" data-g="F">여자</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="c-time-unknown"> 시간을 몰라요</label>
+        </div>
+        <button class="btn primary block" id="btn-compat-run">궁합 보기</button>
+        <p class="form-note">내 사주 정보는 방금 입력한 값을 그대로 씁니다.</p>
+      </div>
+
+      <div class="compat-result" id="compat-result"></div>
+
+      <div class="actions">
+        <button class="btn ghost small" id="btn-back-result">← 내 사주로 돌아가기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <b>사주각 (四柱閣)</b> — AI 사주 리포트 프로토타입<br>
+    만세력 계산: lunar-javascript v1.7.8 (MIT) · 해석·문장: 자체 엔진<br>
+    입력 정보는 브라우저에서만 계산되며 서버에 저장되지 않습니다.
+    <p class="disclaimer">본 서비스는 오락·자기이해 목적이며, 의료·법률·투자 판단의 근거로 사용할 수 없습니다. 19세 미만 이용자는 보호자의 동의가 필요합니다.</p>
+  </div>
+</footer>
+
+<!-- sticky cta -->
+<div class="sticky-cta" id="sticky-cta">
+  <div class="inner">
+    <div class="price"><b>1,900원</b>2027 월별 + 대운 상세</div>
+    <button class="btn primary small open-paywall" style="flex:1">상세 리포트 열기</button>
+  </div>
+</div>
+
+<!-- paywall modal -->
+<div class="modal" id="paywall-modal">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <button class="close-x" data-close>×</button>
+    <h3>2027 상세 리포트</h3>
+    <p class="sub">지금 결제하면 바로 열려요. (프로토타입 · 테스트 모드)</p>
+    <ul class="plan-list">
+      <li>2027 정미년 월별 12개월 운세 + 점수</li>
+      <li>재물이 터지는 달 · 귀인 받는 달 · 주의할 달</li>
+      <li>앞으로 5개 대운 상세 해설</li>
+      <li>평생 재물 그릇 · 인연 시기 · 직업 확장</li>
+    </ul>
+    <div class="price-row"><span class="now">1,900원</span><span class="was">9,900원</span><span class="off">81% 할인</span></div>
+    <button class="btn primary block" id="btn-pay">결제하고 열기 (테스트)</button>
+    <button class="btn ghost block" id="btn-notify" style="margin-top:8px">오픈 알림 받기</button>
+    <p class="test-note">30일 열람 · 같은 생년월일시로 재열람 무료<br>실제 결제는 이뤄지지 않습니다.</p>
+  </div>
+</div>
+
+<!-- share modal -->
+<div class="modal" id="share-modal">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <button class="close-x" data-close>×</button>
+    <h3>공유하기</h3>
+    <p class="sub">링크를 받은 사람은 이 사주를 그대로 볼 수 있어요. 생년월일이 주소에 담기니 필요한 사람에게만 보내세요.</p>
+    <input class="input" id="share-url" readonly>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn ghost small" id="btn-copy" style="flex:1">복사</button>
+      <button class="btn primary small" id="btn-native-share" style="flex:1">공유 시트 열기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

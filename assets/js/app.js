@@ -1,0 +1,659 @@
+/**
+ * app.js — 사주각 UI
+ */
+import { computeChart, compatibility, CITIES } from './saju-engine.js';
+import { buildReport, buildCompatibility } from './saju-text.js';
+import { STEMS, BRANCHES, OHAENG, EL_COLOR, SINSAL, SIPSUNG } from './saju-data.js';
+import { aiAvailable, aiExplain } from './aiClient.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const state = {
+  input: null, chart: null, report: null, unlocked: false,
+  theme: 'life', secondGender: 'M', compat: null
+};
+
+/* ---------------- form ---------------- */
+let calendar = 'solar';
+let gender = 'M';
+
+function initForm() {
+  $$('#cal-seg button').forEach(b => b.addEventListener('click', () => {
+    calendar = b.dataset.cal;
+    $$('#cal-seg button').forEach(x => x.classList.toggle('on', x === b));
+    $('#leap-wrap').classList.toggle('hidden', calendar !== 'lunar');
+    updateDatePreview();
+  }));
+  $('#gender-m').addEventListener('click', () => setGender('M'));
+  $('#gender-f').addEventListener('click', () => setGender('F'));
+  const tu = $('#time-unknown');
+  tu.addEventListener('change', () => {
+    $('#birth-time').disabled = tu.checked;
+    $('#birth-time').style.opacity = tu.checked ? .4 : 1;
+    updateTimePreview();
+  });
+  $('#btn-submit').addEventListener('click', submit);
+  $('#city').addEventListener('change', () => updateTimePreview());
+  $('#btn-reset').addEventListener('click', () => {
+    document.body.classList.remove('unlocked');
+    state.unlocked = false;
+    $('#view-result').classList.remove('show');
+    $('#view-compat').classList.remove('show');
+    $('#view-landing').classList.remove('hidden');
+    $('#sticky-cta').classList.remove('show');
+    history.replaceState(null, '', location.pathname);
+    $('#input').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('#btn-card').addEventListener('click', downloadCard);
+  $('#btn-share').addEventListener('click', openShare);
+  $('#btn-compat').addEventListener('click', openCompat);
+  $('#btn-back-result').addEventListener('click', () => {
+    $('#view-compat').classList.remove('show');
+    $('#view-result').classList.add('show');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('#btn-compat-run').addEventListener('click', runCompat);
+  $$('#c-gender-seg button').forEach(b => b.addEventListener('click', () => {
+    state.secondGender = b.dataset.g;
+    $$('#c-gender-seg button').forEach(x => x.classList.toggle('on', x === b));
+  }));
+  $$('.open-paywall').forEach(b => b.addEventListener('click', () => openModal('#paywall-modal')));
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('.modal').classList.remove('show')));
+  $('#btn-pay').addEventListener('click', doPay);
+  $('#btn-notify').addEventListener('click', doNotify);
+  $('#btn-copy').addEventListener('click', copyShare);
+  $('#btn-native-share').addEventListener('click', nativeShare);
+  $$('#themes .theme').forEach(t => t.addEventListener('click', () => {
+    state.theme = t.dataset.theme;
+    $$('#themes .theme').forEach(x => x.classList.toggle('active', x === t));
+    if (state.report) scrollToTheme();
+    else $('#input').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  const dateEl = $('#birth-date');
+  dateEl.max = new Date().toISOString().slice(0, 10);
+  const upd = () => { updateDatePreview(); updateTimePreview(); };
+  ['change', 'input'].forEach(ev => {
+    dateEl.addEventListener(ev, upd);
+    $('#birth-time').addEventListener(ev, upd);
+    $('#leap').addEventListener(ev, upd);
+    $('#true-solar').addEventListener(ev, upd);
+  });
+  upd();
+  checkUnlock();
+  checkUrlShare();
+}
+
+function updateDatePreview() {
+  const el = $('#date-preview');
+  const v = $('#birth-date').value;
+  if (!v) { el.textContent = ''; return; }
+  const [y, m, d] = v.split('-').map(Number);
+  const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()];
+  const label = calendar === 'lunar' ? `음력 ${y}년 ${m}월 ${d}일${$('#leap').checked ? ' (윤달)' : ''}` : `${y}년 ${m}월 ${d}일 ${wd}요일`;
+  el.textContent = `${label} · ${calendar === 'lunar' ? '음력' : '양력'}`;
+}
+
+function updateTimePreview() {
+  const el = $('#time-preview');
+  if (!el) return;
+  if ($('#time-unknown').checked) { el.textContent = '시간을 모르면 시주를 빼고 3주로 계산해요.'; return; }
+  const v = $('#birth-time').value || '12:00';
+  const [h, m] = v.split(':').map(Number);
+  const names = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
+  const idx = Math.floor(((h + 1) % 24) / 2);
+  const label = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  let txt = `${label} ${h12}:${String(m).padStart(2, '0')} · ${names[idx]}시`;
+  if ($('#true-solar').checked) {
+    const city = CITIES[$('#city').value] || CITIES.seoul;
+    const off = Math.round((city.lon - 15 * city.tz) * 4);
+    const total = h * 60 + m + off;
+    const ah = Math.floor(((total % 1440) + 1440) % 1440 / 60), am = ((total % 60) + 60) % 60;
+    const aidx = Math.floor(((ah + 1) % 24) / 2);
+    txt += ` → 진태양시 ${off > 0 ? '+' : ''}${off}분 보정 후 ${String(ah).padStart(2, '0')}:${String(am).padStart(2, '0')} · ${names[aidx]}시`;
+  }
+  el.textContent = txt;
+}
+
+function setGender(g) {
+  gender = g;
+  $('#gender-m').classList.toggle('on', g === 'M');
+  $('#gender-f').classList.toggle('on', g === 'F');
+}
+
+function readForm() {
+  const [y, m, d] = ($('#birth-date').value || '1996-05-15').split('-').map(Number);
+  const timeUnknown = $('#time-unknown').checked;
+  const [hh, mm] = ($('#birth-time').value || '12:00').split(':').map(Number);
+  return {
+    name: $('#name').value.trim(),
+    year: y, month: m, day: d,
+    hour: hh || 0, minute: mm || 0,
+    calendar, leap: $('#leap').checked && calendar === 'lunar',
+    gender, cityKey: $('#city').value,
+    trueSolar: $('#true-solar').checked,
+    useEot: $('#use-eot').checked,
+    sect: Number($('#sect').value),
+    timeKnown: !timeUnknown
+  };
+}
+
+function submit() {
+  const input = readForm();
+  if (!input.year || !input.month || !input.day) return toast('생년월일을 입력해주세요.');
+  state.input = input;
+  const btn = $('#btn-submit');
+  btn.disabled = true; btn.textContent = '만세력 계산 중…';
+  setTimeout(() => {
+    try {
+      state.chart = computeChart(input);
+      state.report = buildReport(state.chart);
+      render();
+      $('#view-landing').classList.add('hidden');
+      $('#view-result').classList.add('show');
+      $('#view-compat').classList.remove('show');
+      window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+      btn.disabled = false; btn.textContent = '내 사주 펼치기';
+      if (input.name) history.replaceState(null, '', location.pathname);
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false; btn.textContent = '내 사주 펼치기';
+      toast('계산 중 문제가 생겼어요. 생년월일을 확인해주세요.');
+    }
+  }, 620);
+}
+
+/* ---------------- render ---------------- */
+function render() {
+  const c = state.chart, r = state.report;
+  const meta = c.meta;
+  const elClass = { 목: 'mok', 화: 'hwa', 토: 'to', 금: 'geum', 수: 'su' };
+
+  /* head */
+  const nameTxt = meta.name ? `${meta.name}님의 사주` : '당신의 사주';
+  $('#result-head').innerHTML = `
+    <div class="who">${meta.genderKor} · ${meta.solar.replace(/-/g, '.')} ${meta.timeKnown ? meta.solarTime : ''}</div>
+    <h2>${escapeHtml(r.headline.title)}</h2>
+    <p class="oneline">${escapeHtml(r.headline.oneLine)}</p>
+    <div class="tag-row">${r.headline.tags.map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join('')}</div>
+    <div class="meta-row">
+      <span>${escapeHtml(r.iljuName)}</span>
+      <span>${r.brief.strength}</span>
+      <span>${meta.lunar}${meta.lunarLeap ? ' (윤달)' : ''}</span>
+      <span>${meta.timeKnown ? '시간 반영' : '시간 모름 · 3주'}</span>
+      <span>${escapeHtml(meta.city)} 기준</span>
+    </div>`;
+
+  /* chart */
+  $('#chart-note').textContent = meta.timeKnown ? '4주 8자' : '3주 6자 (시간 모름)';
+  let chartHtml = '<div class="rh"></div>' + c.pillars.map(p => `<div class="ph">${p.pos}</div>`).join('');
+  const rows = [
+    ['십성', p => p.unknown ? '—' : (p.index === 2 ? '일간' : p.sipsung)],
+    ['천간', p => p.unknown ? '<span class="unknown">?</span>' : `<span class="gan" style="color:${EL_COLOR[p.ganEl]}">${p.gan}</span><div class="kor">${p.ganKor}</div>`],
+    ['지지', p => p.unknown ? '<span class="unknown">?</span>' : `<span class="zhi" style="color:${EL_COLOR[p.zhiEl]}">${p.zhi}</span><div class="kor">${p.zhiKor}</div>`],
+    ['오행', p => p.unknown ? '' : `<span class="el el-${elClass[p.ganEl]}">${p.ganEl}</span> <span class="el el-${elClass[p.zhiEl]}">${p.zhiEl}</span>`],
+    ['지지십성', p => p.unknown ? '—' : p.sipsungZhi],
+    ['12운성', p => p.unknown ? '—' : p.unsung],
+    ['납음', p => p.unknown ? '—' : p.nayin]
+  ];
+  rows.forEach(([label, fn]) => {
+    chartHtml += `<div class="rh">${label}</div>`;
+    chartHtml += c.pillars.map((p, i) => `<div class="pillar ${i === 2 ? 'day' : ''}">${fn(p)}</div>`).join('');
+  });
+  $('#chart').innerHTML = chartHtml;
+
+  $('#janggan').innerHTML = '<div class="row"><span style="color:var(--muted-2)">지장간</span>' +
+    c.pillars.filter(p => !p.unknown).map(p => `<span class="chip">${p.pos} ${p.janggan.map(j => `${j.gan}(${j.sipsung})`).join(' ')}</span>`).join('') + '</div>';
+
+  const notes = [];
+  notes.push(`양력 ${meta.solar} ${meta.timeKnown ? meta.solarTime : '(시간 모름)'}`);
+  notes.push(meta.lunar + (meta.lunarLeap ? ' 윤달' : '') + (meta.calendar === 'lunar' ? ' (음력 입력)' : ''));
+  if (meta.trueSolar) notes.push(`진태양시 ${meta.offsetMin}분 보정 → ${meta.adjustedTime}`);
+  notes.push(`직전 절입 ${c.jieqi.prev.name} ${c.jieqi.prev.time.slice(5, 16)}`);
+  notes.push(`공망 ${c.gongmang.join(' · ')}`);
+  $('#calc-note').innerHTML = notes.map(n => `<span>· <b>${escapeHtml(n)}</b></span>`).join('');
+
+  /* ohaeng */
+  const maxEl = Math.max(...Object.values(c.ohaeng.count), 1);
+  $('#el-note').textContent = `총 ${c.ohaeng.total}자 기준`;
+  $('#el-bars').innerHTML = ['목', '화', '토', '금', '수'].map(k => `
+    <div class="bar-row">
+      <span class="lab">${k}(${OHAENG[k].han})</span>
+      <div class="bar"><i style="width:${(c.ohaeng.count[k] / maxEl) * 100}%;background:${EL_COLOR[k]}"></i></div>
+      <span class="val">${c.ohaeng.count[k]} · ${c.ohaeng.pct[k]}%</span>
+    </div>`).join('');
+  drawRadar(c.ohaeng.count);
+  const strong = c.ohaeng.strongest, weak = c.ohaeng.weakest;
+  $('#el-advice').innerHTML = `
+    <div class="line"><b>${strong} ${c.ohaeng.count[strong]}개</b> — ${OHAENG[strong].over}</div>
+    <div class="line"><b>${weak} ${c.ohaeng.count[weak]}개</b> — ${OHAENG[weak].under}</div>
+    <div class="line"><b>처방</b> — ${OHAENG[weak].fix}. ${c.ohaeng.missing.length ? `${c.ohaeng.missing.join('·')} 기운이 아예 없으니 의식적으로 채우면 좋아요.` : '오행이 모두 있어 균형은 나쁘지 않아요.'}</div>`;
+
+  /* sipsung */
+  const ssOrder = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
+  const ssMax = Math.max(...ssOrder.map(k => c.sipsungCount[k] || 0), 1);
+  const groups = { 비겁: ['비견', '겁재'], 식상: ['식신', '상관'], 재성: ['편재', '정재'], 관성: ['편관', '정관'], 인성: ['편인', '정인'] };
+  const groupTxt = Object.entries(groups).map(([g, ks]) => {
+    const n = ks.reduce((a, k) => a + (c.sipsungCount[k] || 0), 0);
+    return `<span class="chip-s">${g} <b style="color:var(--gold-2)">${n}</b></span>`;
+  }).join('');
+  $('#ss-note').textContent = `${r.brief.dominant} 중심 · ${r.brief.strength}`;
+  $('#ss-bars').innerHTML = `<div class="chips" style="margin-bottom:10px">${groupTxt}</div>` + ssOrder.map(k => `
+    <div class="ss-row"><span style="color:${(c.sipsungCount[k] || 0) ? 'var(--text)' : 'var(--muted-2)'}">${k}</span>
+      <div class="bar"><i style="width:${((c.sipsungCount[k] || 0) / ssMax) * 100}%;background:${(c.sipsungCount[k] || 0) ? 'linear-gradient(90deg,#D9B36C,#F3E2B8)' : 'transparent'}"></i></div>
+      <span class="n">${c.sipsungCount[k] || 0}</span></div>`).join('');
+
+  /* sinsal */
+  const unique = [...new Map(c.sinsal.map(s => [s.name, s])).values()];
+  $('#sinsal').innerHTML = unique.length
+    ? unique.map(s => `<span class="chip-s ${SINSAL[s.name]?.good === true ? 'good' : SINSAL[s.name]?.good === false ? 'bad' : ''}">${s.name}<span class="w">${s.where}</span></span>`).join('')
+    : '<span class="chip-s">특이 신살 없음 — 담백한 원국</span>';
+  $('#sinsal-list').innerHTML = unique.map(s => `<div><b>${s.name}</b> — ${SINSAL[s.name]?.desc || ''}</div>`).join('');
+
+  /* AI 무료 */
+  $('#ai-personality').innerHTML = r.free.personality.map(b => `
+    <div class="ai-block"><h4>${escapeHtml(b.h)}</h4>${b.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}</div>`).join('');
+
+  $('#love-card').innerHTML = cardHtml('연애', r.free.love.body, `<p style="font-size:12.5px;color:var(--muted-2);margin-top:10px">잘 맞는 사람: ${escapeHtml(r.free.love.match)}</p>`);
+  $('#money-card').innerHTML = cardHtml('재물', r.free.money.body, `<div style="margin-top:10px"><span class="grade">${escapeHtml(r.free.money.grade)}</span></div>`);
+  $('#work-card').innerHTML = cardHtml('직장·커리어', r.free.work.body, `<div class="kw-row">${r.free.work.jobs.map(j => `<span class="kw">${escapeHtml(j)}</span>`).join('')}</div>`);
+  $('#health-card').innerHTML = cardHtml('건강', r.free.health.body, '');
+
+  $('#years').innerHTML = [r.free.seun2026, r.free.seun2027].map((y, i) => `
+    <div class="ai-block" style="${i ? 'margin-top:18px;padding-top:18px;border-top:1px dashed rgba(255,255,255,.08)' : ''}">
+      <h4>${escapeHtml(y.title)}</h4>
+      ${y.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+      <div class="kw-row">${y.keywords.map(k => `<span class="kw">#${escapeHtml(k)}</span>`).join('')}</div>
+    </div>`).join('');
+
+  /* daeun */
+  $('#daeun-note').textContent = `대운수 ${c.daeun.startAge} · 만 나이 기준`;
+  $('#daeun').innerHTML = c.daeun.list.map(d => `
+    <div class="d ${d.startYear === c.daeun.current.startYear ? 'now' : ''}">
+      <div class="gz">${d.ganKor}${d.zhiKor}</div>
+      <div class="age">${d.startAge}~${d.endAge}세</div>
+      <div class="ss">${d.sipsung}</div>
+    </div>`).join('');
+  $('#daeun-now').textContent = r.free.daeunNow.title + ' — ' + r.free.daeunNow.body;
+
+  /* paid */
+  $('#month-grid').innerHTML = r.paid.months.map(m => `
+    <div class="m"><div class="mm">${m.month}월</div>
+      <div class="sc ${m.score >= 75 ? 'hi' : m.score >= 62 ? 'mid' : 'lo'}">${m.score}</div>
+      <div class="kk">${escapeHtml(m.keyword)}</div></div>`).join('');
+  $('#month-detail').innerHTML = r.paid.months.map(m => `
+    <div class="md">
+      <div class="top"><span class="num">${m.month}월</span><span class="ttl">${escapeHtml(m.title)}</span><span class="score">${m.score}점</span></div>
+      <p>${escapeHtml(m.body)}</p>
+      <div class="todo"><span>✓ ${escapeHtml(m.todo[0])}</span><span class="av">⚠ ${escapeHtml(m.avoid[0])}</span></div>
+    </div>`).join('');
+
+  $('#highlights').innerHTML = `
+    <h5 style="margin:0 0 8px;color:var(--gold-2);font-size:14px">💰 재물이 움직이는 달</h5>
+    ${r.paid.moneyMonths.map(x => `<p style="font-size:13.5px;color:var(--muted)">${escapeHtml(x.text)}</p>`).join('') || '<p style="font-size:13.5px;color:var(--muted)">올해는 큰 재물 변동보다 기반 다지기가 좋아요.</p>'}
+    <h5 style="margin:16px 0 8px;color:var(--gold-2);font-size:14px">🍀 귀인·도움의 달</h5>
+    ${r.paid.helperMonths.map(x => `<p style="font-size:13.5px;color:var(--muted)">${escapeHtml(x.text)}</p>`).join('') || '<p style="font-size:13.5px;color:var(--muted)">귀인은 사람에게서 옵니다. 먼저 연락해보세요.</p>'}
+    <h5 style="margin:16px 0 8px;color:var(--gold-2);font-size:14px">⚠ 주의할 달</h5>
+    ${r.paid.cautionMonths.map(x => `<p style="font-size:13.5px;color:var(--muted)">${escapeHtml(x.text)}</p>`).join('')}`;
+
+  $('#daeun-detail').innerHTML = r.paid.daeunList.map(d => `
+    <div class="md"><div class="top"><span class="num">${escapeHtml(d.title)}</span><span class="score">${d.keyword}</span></div>
+    <p>${escapeHtml(d.body)}</p></div>`).join('') + `
+    <div class="md"><div class="top"><span class="num">평생 요약</span></div>
+      <p>재물 — ${escapeHtml(r.paid.lifetime.money)}</p>
+      <p>인연 — ${escapeHtml(r.paid.lifetime.love)}</p>
+      <p>직업 — ${escapeHtml(r.paid.lifetime.work)}</p></div>`;
+
+  if (state.unlocked) document.body.classList.add('unlocked');
+  setupSticky();
+
+  // API 키가 설정돼 있으면 LLM 해설을 비동기로 덧붙입니다 (없으면 로컬 문장 그대로).
+  if (aiAvailable()) {
+    aiExplain('personality', c, r).then(t => {
+      if (!t) return;
+      const el = document.createElement('div');
+      el.className = 'ai-block';
+      el.innerHTML = `<h4>AI 라이브 해설</h4>${t.split(/\n+/).filter(Boolean).map(x => `<p>${escapeHtml(x)}</p>`).join('')}
+        <p style="font-size:11.5px;color:var(--muted-2);margin-top:8px">LLM이 계산된 원국을 바탕으로 작성했습니다.</p>`;
+      $('#ai-personality').appendChild(el);
+    });
+  }
+}
+
+function cardHtml(title, body, extra) {
+  return `<div class="block-head"><h3>${title}</h3></div>${body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}${extra}`;
+}
+
+function drawRadar(count) {
+  const keys = ['목', '화', '토', '금', '수'];
+  const cx = 100, cy = 100, R = 74;
+  const maxV = Math.max(...keys.map(k => count[k]), 3);
+  const pts = keys.map((k, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const rr = 20 + (count[k] / maxV) * (R - 20);
+    return [cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr];
+  });
+  let grid = '';
+  [0.33, 0.66, 1].forEach(f => {
+    const p = keys.map((k, i) => {
+      const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      return `${cx + Math.cos(ang) * R * f},${cy + Math.sin(ang) * R * f}`;
+    }).join(' ');
+    grid += `<polygon points="${p}" fill="none" stroke="rgba(217,179,108,.14)"/>`;
+  });
+  const axes = keys.map((k, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    return `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(ang) * R}" y2="${cy + Math.sin(ang) * R}" stroke="rgba(255,255,255,.08)"/>
+      <text x="${cx + Math.cos(ang) * (R + 14)}" y="${cy + Math.sin(ang) * (R + 14) + 4}" text-anchor="middle" font-size="10" fill="${EL_COLOR[k]}">${k}</text>`;
+  }).join('');
+  $('#radar').innerHTML = `${grid}${axes}
+    <polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="rgba(217,179,108,.22)" stroke="#D9B36C" stroke-width="1.5"/>
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${EL_COLOR[keys[i]]}"/>`).join('')}`;
+}
+
+function scrollToTheme() {
+  const map = { life: 0, year: '#year-block', love: '#love-card', money: '#money-card' };
+  const target = map[state.theme];
+  if (typeof target === 'string') $(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------------- sticky cta ---------------- */
+function setupSticky() {
+  const el = $('#sticky-cta');
+  const onScroll = () => {
+    if (!state.report || state.unlocked) { el.classList.remove('show'); return; }
+    const y = window.scrollY;
+    el.classList.toggle('show', y > 700);
+  };
+  window.removeEventListener('scroll', window.__sticky);
+  window.__sticky = onScroll;
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+}
+
+/* ---------------- paywall ---------------- */
+function openModal(sel) { $(sel).classList.add('show'); }
+
+function doPay() {
+  const btn = $('#btn-pay');
+  btn.disabled = true; btn.textContent = '결제 처리 중…';
+  setTimeout(() => {
+    state.unlocked = true;
+    document.body.classList.add('unlocked');
+    localStorage.setItem('sajugak_unlocked', '1');
+    $('#paywall-modal').classList.remove('show');
+    $('#sticky-cta').classList.remove('show');
+    btn.disabled = false; btn.textContent = '결제하고 열기 (테스트)';
+    toast('상세 리포트가 열렸어요. (테스트 모드)');
+    document.querySelector('#paid-months .block-head').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 1100);
+}
+
+function doNotify() {
+  localStorage.setItem('sajugak_notify', '1');
+  $('#paywall-modal').classList.remove('show');
+  toast('오픈 알림을 신청했어요. (테스트 저장)');
+}
+
+function checkUnlock() {
+  if (localStorage.getItem('sajugak_unlocked') === '1') {
+    state.unlocked = true;
+    document.body.classList.add('unlocked');
+  }
+}
+
+/* ---------------- share ---------------- */
+function encodeShare() {
+  const i = state.input;
+  const obj = { y: i.year, m: i.month, d: i.day, h: i.hour, mi: i.minute, g: i.gender, c: i.cityKey, cal: i.calendar, lp: i.leap ? 1 : 0, ts: i.trueSolar ? 1 : 0, tk: i.timeKnown ? 1 : 0, n: i.name || '' };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/=+$/, '');
+  return `${location.origin}${location.pathname}#s=${b64}`;
+}
+
+function openShare() {
+  $('#share-url').value = encodeShare();
+  openModal('#share-modal');
+}
+
+async function copyShare() {
+  const url = $('#share-url').value;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('링크를 복사했어요.');
+  } catch {
+    $('#share-url').select();
+    document.execCommand('copy');
+    toast('링크를 복사했어요.');
+  }
+}
+
+async function nativeShare() {
+  const url = $('#share-url').value;
+  if (navigator.share) {
+    try { await navigator.share({ title: '내 사주 — 사주각', text: state.report.headline.oneLine, url }); return; } catch {}
+  }
+  copyShare();
+}
+
+function checkUrlShare() {
+  const h = location.hash;
+  if (!h.startsWith('#s=')) return;
+  try {
+    const obj = JSON.parse(decodeURIComponent(escape(atob(h.slice(3)))));
+    $('#birth-date').value = `${obj.y}-${String(obj.m).padStart(2, '0')}-${String(obj.d).padStart(2, '0')}`;
+    $('#birth-time').value = `${String(obj.h).padStart(2, '0')}:${String(obj.mi).padStart(2, '0')}`;
+    $('#name').value = obj.n || '';
+    $('#city').value = obj.c || 'seoul';
+    if (obj.cal === 'lunar') { calendar = 'lunar'; $$('#cal-seg button').forEach(b => b.classList.toggle('on', b.dataset.cal === 'lunar')); $('#leap-wrap').classList.remove('hidden'); $('#leap').checked = !!obj.lp; }
+    setGender(obj.g === 'F' ? 'F' : 'M');
+    $('#true-solar').checked = !!obj.ts;
+    if (!obj.tk) { $('#time-unknown').checked = true; $('#birth-time').disabled = true; }
+    setTimeout(submit, 120);
+  } catch (e) { console.warn(e); }
+}
+
+/* ---------------- 사주 카드 ---------------- */
+async function downloadCard() {
+  const c = state.chart, r = state.report;
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  await document.fonts.ready;
+
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0B0F1A'); bg.addColorStop(.55, '#121828'); bg.addColorStop(1, '#080A12');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  const glow = g.createRadialGradient(W * .8, 120, 0, W * .8, 120, 700);
+  glow.addColorStop(0, 'rgba(217,179,108,.22)'); glow.addColorStop(1, 'rgba(217,179,108,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+
+  g.strokeStyle = 'rgba(217,179,108,.35)'; g.lineWidth = 2;
+  g.strokeRect(40, 40, W - 80, H - 80);
+
+  g.fillStyle = 'rgba(217,179,108,.28)';
+  g.font = '700 170px NoteSerifKR, serif';
+  g.fillText('四柱', W - 390, 250);
+
+  g.fillStyle = '#D9B36C'; g.font = '700 26px NoteSansKR, sans-serif';
+  g.fillText('四柱閣  ·  SAJUGAK', 90, 120);
+
+  g.fillStyle = '#ECE8DF'; g.font = '700 58px NoteSerifKR, serif';
+  g.fillText((c.meta.name || '나') + '의 사주', 90, 230);
+
+  g.fillStyle = '#9C9CAB'; g.font = '400 26px NoteSansKR, sans-serif';
+  g.fillText(`${c.meta.solar.replace(/-/g, '.')} ${c.meta.timeKnown ? c.meta.solarTime : '(시간 모름)'} · ${c.meta.genderKor} · ${r.iljuName}`, 90, 280);
+
+  // 한 줄
+  g.fillStyle = '#F3E2B8'; g.font = '700 40px NoteSerifKR, serif';
+  wrapText(g, r.headline.title, 90, 380, W - 180, 52);
+  g.fillStyle = '#C9C6BF'; g.font = '400 27px NoteSansKR, sans-serif';
+  wrapText(g, r.headline.oneLine, 90, 470, W - 180, 40);
+
+  // 4주
+  const startY = 590, boxW = 198, gap = 22, x0 = 90;
+  c.pillars.forEach((p, i) => {
+    const x = x0 + i * (boxW + gap);
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.strokeStyle = i === 2 ? 'rgba(217,179,108,.7)' : 'rgba(255,255,255,.1)';
+    g.lineWidth = i === 2 ? 2 : 1;
+    roundRect(g, x, startY, boxW, 250, 22); g.fill(); g.stroke();
+    g.textAlign = 'center';
+    g.fillStyle = '#9C9CAB'; g.font = '400 24px NoteSansKR, sans-serif';
+    g.fillText(p.pos, x + boxW / 2, startY + 42);
+    if (p.unknown) {
+      g.fillStyle = '#6F7284'; g.font = '700 54px NoteSerifKR, serif';
+      g.fillText('?', x + boxW / 2, startY + 130);
+    } else {
+      g.fillStyle = EL_COLOR[p.ganEl]; g.font = '700 74px NoteSerifKR, serif';
+      g.fillText(p.gan, x + boxW / 2, startY + 130);
+      g.fillStyle = EL_COLOR[p.zhiEl];
+      g.fillText(p.zhi, x + boxW / 2, startY + 205);
+      g.fillStyle = '#8A8A99'; g.font = '400 20px NoteSansKR, sans-serif';
+      g.fillText(`${p.ganKor}${p.zhiKor}`, x + boxW / 2, startY + 238);
+    }
+    g.textAlign = 'left';
+  });
+
+  // 오행
+  let bx = 90, by = 900;
+  g.fillStyle = '#9C9CAB'; g.font = '400 24px NoteSansKR, sans-serif';
+  g.fillText('오행', 90, by - 18);
+  ['목', '화', '토', '금', '수'].forEach((k, i) => {
+    const cnt = c.ohaeng.count[k];
+    const w = 60 + cnt * 34;
+    const yy = by + i * 44;
+    g.fillStyle = 'rgba(255,255,255,.06)'; roundRect(g, 150, yy, 300, 16, 8); g.fill();
+    g.fillStyle = EL_COLOR[k]; roundRect(g, 150, yy, Math.max(12, w), 16, 8); g.fill();
+    g.fillStyle = '#C9C6BF'; g.font = '400 22px NoteSansKR, sans-serif';
+    g.fillText(`${k} ${cnt}`, 470, yy + 16);
+  });
+
+  // 태그
+  g.fillStyle = '#9C9CAB'; g.font = '400 24px NoteSansKR, sans-serif';
+  g.fillText('키워드', 620, by - 18);
+  r.headline.tags.slice(0, 4).forEach((t, i) => {
+    const yy = by + i * 46;
+    g.fillStyle = 'rgba(217,179,108,.12)'; roundRect(g, 620, yy, 340, 36, 18); g.fill();
+    g.fillStyle = '#F3E2B8'; g.font = '400 22px NoteSansKR, sans-serif';
+    g.fillText('#' + t, 640, yy + 25);
+  });
+
+  // 2027 키워드
+  g.fillStyle = 'rgba(217,179,108,.1)'; roundRect(g, 90, 1150, W - 180, 90, 18); g.fill();
+  g.fillStyle = '#D9B36C'; g.font = '700 24px NoteSansKR, sans-serif';
+  g.fillText('2027 정미년', 116, 1188);
+  g.fillStyle = '#ECE8DF'; g.font = '400 26px NoteSansKR, sans-serif';
+  g.fillText(r.free.seun2027.keywords.map(k => '#' + k).join('   '), 116, 1218);
+  g.fillStyle = '#9C9CAB'; g.font = '400 22px NoteSansKR, sans-serif';
+  g.fillText('상세 월별 운세는 사주각에서', 116, 1252);
+
+  g.fillStyle = '#6F7284'; g.font = '400 22px NoteSansKR, sans-serif';
+  g.fillText('24절기 · 진태양시 보정 만세력 기반  |  sajugak.app', 90, 1290);
+
+  const url = cv.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `사주카드_${c.meta.name || '나'}_${c.ilju}.png`;
+  a.click();
+  toast('사주 카드를 저장했어요.');
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function wrapText(g, text, x, y, maxW, lh) {
+  // 공백 단위로 먼저 끊고, 한 단어가 너무 길 때만 글자 단위로 끊습니다.
+  const words = String(text).split(' ');
+  let line = '', yy = y;
+  const push = () => { g.fillText(line, x, yy); yy += lh; line = ''; };
+  for (const w of words) {
+    const cand = line ? line + ' ' + w : w;
+    if (g.measureText(cand).width <= maxW) { line = cand; continue; }
+    if (line) push();
+    if (g.measureText(w).width <= maxW) { line = w; continue; }
+    for (const ch of w) {
+      if (g.measureText(line + ch).width > maxW) push();
+      line += ch;
+    }
+  }
+  if (line) g.fillText(line, x, yy);
+  return yy;
+}
+
+/* ---------------- 궁합 ---------------- */
+function openCompat() {
+  $('#view-result').classList.remove('show');
+  $('#view-compat').classList.add('show');
+  window.scrollTo({ top: 0 });
+}
+
+function runCompat() {
+  if (!state.chart) return;
+  const [y, m, d] = ($('#c-date').value || '2001-05-20').split('-').map(Number);
+  const tu = $('#c-time-unknown').checked;
+  const [hh, mm] = ($('#c-time').value || '12:00').split(':').map(Number);
+  const input = {
+    name: $('#c-name').value.trim(), year: y, month: m, day: d, hour: hh || 0, minute: mm || 0,
+    calendar: 'solar', gender: state.secondGender, cityKey: state.input.cityKey,
+    trueSolar: state.input.trueSolar, useEot: state.input.useEot, sect: state.input.sect, timeKnown: !tu
+  };
+  const c2 = computeChart(input);
+  const score = compatibility(state.chart, c2);
+  state.compat = { chart: c2, score };
+  const txt = buildCompatibility(state.chart, c2, score);
+  const aName = state.chart.meta.name || '나', bName = c2.meta.name || '상대';
+
+  $('#compat-result').innerHTML = `
+    <div class="card block">
+      <div class="gauge">
+        <div class="num">${score.score}</div>
+        <div>
+          <div class="grade">${escapeHtml(score.grade)}</div>
+          <div class="sub">${escapeHtml(txt.headline)}</div>
+        </div>
+      </div>
+      <div style="margin-top:18px" class="two-col">
+        <div class="mini-card"><h5>${escapeHtml(aName)}</h5><p>${state.chart.ilju} 일주 · ${state.report.brief.strength}</p><p>${escapeHtml(state.report.headline.tags.slice(0,3).map(t=>'#'+t).join(' '))}</p></div>
+        <div class="mini-card"><h5>${escapeHtml(bName)}</h5><p>${c2.ilju} 일주 · ${buildReport(c2).brief.strength}</p><p>${escapeHtml(buildReport(c2).headline.tags.slice(0,3).map(t=>'#'+t).join(' '))}</p></div>
+      </div>
+      ${txt.lines.map(l => `<p style="font-size:14.5px;color:#D6D3CB;margin:14px 0 0">${escapeHtml(l)}</p>`).join('')}
+    </div>
+    <div class="card block locked" id="compat-locked">
+      <div class="block-head"><h3>더 깊은 궁합</h3><span class="note">상세</span></div>
+      <div class="content">
+        <p style="font-size:14px;color:var(--muted)"><b style="color:var(--gold-2)">부딪히는 지점</b> — ${escapeHtml(txt.fights)}</p>
+        <p style="font-size:14px;color:var(--muted)"><b style="color:var(--gold-2)">잘 풀어가는 법</b> — ${escapeHtml(txt.advice)}</p>
+      </div>
+      <div class="lock-overlay">
+        <div class="lock-ico">🔒</div>
+        <h4>우리가 싸우는 이유까지</h4>
+        <p>부딪히는 지점과 화해법, 오행 보완 포인트를 열어보세요.</p>
+        <button class="btn primary small open-paywall">1,900원으로 열기</button>
+      </div>
+    </div>
+    <div class="actions"><button class="btn ghost small" id="btn-compat-again">↺ 다른 사람과 해보기</button></div>`;
+  $('#compat-result').classList.add('show');
+  if (state.unlocked) document.body.classList.add('unlocked');
+  $$('#compat-result .open-paywall').forEach(b => b.addEventListener('click', () => openModal('#paywall-modal')));
+  $('#btn-compat-again').addEventListener('click', () => $('#compat-result').classList.remove('show'));
+}
+
+/* ---------------- util ---------------- */
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+initForm();
