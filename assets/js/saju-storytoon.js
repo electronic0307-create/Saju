@@ -774,7 +774,7 @@ export function buildStorytoon(chart, report, score, deep) {
         img: '29_money_analysis', H: 'tall',
         badge: '제3잔 · 05', imgAlt: '차트를 분석하는 밤의 주인공',
         narr: [`수입원 1순위 — ${deep.money.fit[0].k} ${deep.money.fit[0].v}점`],
-        bubbles: [D('네가 이기는 판이 따로 있어. 그 판에서 싸워.', 'tl'), O('친구', '그거로 돈 벌었다며?', 'br')],
+        bubbles: [D('이기는 판이 따로 있어. 거기서 싸워.', 'tl'), O('친구', '그거로 돈 벌었다며?', 'br')],
         aside: '“반복돼야 실력이지. 한 번 번 건 운이야.”',
         card: { type: 'fit', fit: deep.money.fit }
       })
