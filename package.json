@@ -7,8 +7,17 @@
     "dev": "npx --yes serve . -l 5173",
     "start": "python3 -m http.server 5173",
     "test:engine": "python3 tests/webcheck.py /tests/engine.test.html --text",
-    "test:crosscheck": "python3 tests/crosscheck.py"
+    "test:crosscheck": "python3 tests/crosscheck.py",
+    "test:toon": "python3 tests/qa_v8.py",
+    "test:diff": "python3 tests/diff_v8.py",
+    "test:ai": "python3 tests/ai_mock.py"
   },
-  "keywords": ["saju", "manseryeok", "fortune", "korean", "static-site"],
+  "keywords": [
+    "saju",
+    "manseryeok",
+    "fortune",
+    "korean",
+    "static-site"
+  ],
   "license": "MIT"
 }
