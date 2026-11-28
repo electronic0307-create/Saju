@@ -541,3 +541,10 @@ body.unlocked .lock-overlay { display: none; }
 .bubble.shout::after { background: #241E12; border-color: var(--gold); }
 .cut-foot { margin-top: auto; padding-top: 4px; font-size: 10.5px; color: var(--muted-2); }
 .toon-closing { text-align: center; font-size: 12px; color: var(--gold); margin: 18px 0 0; letter-spacing: .02em; }
+
+/* 좁은 화면: 제목과 긴 설명이 한 줄에 겹치지 않게 */
+@media (max-width: 620px) {
+  .toon-block .block-head { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .toon-block .block-head h3 { font-size: 17px; }
+  .toon-block .block-head .note { font-size: 10.5px; line-height: 1.5; }
+}
