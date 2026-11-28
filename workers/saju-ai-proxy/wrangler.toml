@@ -1,0 +1,25 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "saju-ai-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# ── 공개해도 되는 설정 (대시보드에서도 수정 가능) ──────────────────
+[vars]
+PROVIDER = "openai"                 # openai | gemini
+MODEL = "gpt-4o-mini"               # gemini면 "gemini-2.0-flash"
+ALLOWED_ORIGINS = "https://electronic0307-create.github.io,http://localhost:5173,http://127.0.0.1:5173"
+MAX_PER_DAY = "200"
+
+# ── 비밀 키는 여기에 쓰지 마세요. `wrangler secret put` 로 넣습니다. ──
+#   wrangler secret put OPENAI_API_KEY
+#   wrangler secret put GEMINI_API_KEY
+
+# ── (선택) 일일 레이트리밋을 IP별로 KV에 저장 ──────────────────
+#   wrangler kv namespace create RATE_KV
+#   → 출력된 id를 아래에 붙여넣고 주석을 풉니다.
+# [[kv_namespaces]]
+# binding = "RATE_KV"
+# id = "여기에_발급된_id"
+
+[observability]
+enabled = true

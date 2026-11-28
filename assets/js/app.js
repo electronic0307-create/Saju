@@ -4,7 +4,11 @@
 import { computeChart, compatibility, CITIES } from './saju-engine.js';
 import { buildReport, buildCompatibility } from './saju-text.js';
 import { STEMS, BRANCHES, OHAENG, EL_COLOR, SINSAL, SIPSUNG } from './saju-data.js';
-import { aiAvailable, aiExplain } from './aiClient.js';
+import {
+  aiAvailable, aiExplain, getScriptConfig, saveScriptConfig, clearScriptConfig,
+  scriptReady, scriptModeLabel, generateToonScript, testConnection,
+  loadCachedScript, clearCachedScript
+} from './aiClient.js';
 import { scoreSaju } from './saju-score.js';
 import { buildWebtoon } from './saju-webtoon.js';
 import { buildDeep } from './saju-deep.js';
@@ -236,22 +240,17 @@ function render() {
   /* 장편 스크롤 웹툰 — 6잔의 차 */
   const st = buildStorytoon(c, r, score, deep);
   state.storytoon = st;
+  state.localEpisodes = st.episodes;
   const daily = buildDailyCut(c, st);
   state.daily = daily;
-  const streak = touchStreak(daily.date);
-  $('#storytoon').innerHTML = coverHtml(st) + resumeHtml() + dailyHtml(daily, streak)
-    + st.episodes.map(episodeHtml).join('')
-    + pairTeaserHtml()
-    + notebookHtml(st);
-  $('#ep-nav').innerHTML = epNavHtml(st);
-  bindEpisodeNav(st);
-  bindChoices();
-  bindCutShare();
-  bindDaily(daily);
-  bindPairTeaser();
-  bindResume();
-  setupToonReveal();
-  jumpToHashCut();
+  const cfg0 = getScriptConfig();
+  if (scriptReady(cfg0) && cfg0.auto !== false) {
+    const cached = loadCachedScript(c, cfg0);
+    if (cached && Array.isArray(cached.episodes) && cached.episodes.length) {
+      applyAiEpisodes(cached.episodes, cached.model || 'LLM', !!cached.partial);
+    }
+  }
+  paintToon();
 
   /* paid */
   $('#month-grid').innerHTML = deep.months.map(m => `
@@ -455,7 +454,7 @@ function coverHtml(st) {
       : st.cover.scene}</div>
     <div class="cover-veil"></div>
     <div class="cover-body">
-      <span class="cover-kicker">${escapeHtml(st.cover.kicker || '四柱閣 · 연속 웹툰')}</span>
+      <span class="cover-kicker">${escapeHtml(st.cover.kicker || '四柱閣 · 연속 웹툰')}${st.ai ? `<i class="cover-ai">✦ AI 맞춤 대본 · ${escapeHtml(st.ai.model || 'LLM')}${st.ai.partial ? ' (일부 로컬)' : ''}</i>` : ''}</span>
       <h2 class="cover-title">${escapeHtml(st.cover.title)}</h2>
       <p class="cover-sub">${escapeHtml(st.cover.sub)}</p>
       <p class="cover-tag">${escapeHtml(st.cover.tagline)}</p>
@@ -1378,6 +1377,7 @@ function setupSticky() {
 
 /* ---------------- paywall ---------------- */
 function openModal(sel) { $(sel).classList.add('show'); }
+function closeModal(sel) { const el = $(sel); if (el) el.classList.remove('show'); }
 
 function doPay() {
   const btn = $('#btn-pay');
@@ -1660,4 +1660,204 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
+
+/* =========================================================
+   웹툰 다시 그리기 + AI 대본 (v8)
+   ========================================================= */
+function currentTopCutId() {
+  const cuts = [...document.querySelectorAll('#storytoon .cut')];
+  for (const c of cuts) {
+    if (c.getBoundingClientRect().bottom > 80) return c.id;
+  }
+  return null;
+}
+
+function paintToon(anchorCut) {
+  const st = state.storytoon;
+  if (!st || !state.daily || !state.chart) return;
+  const keep = anchorCut || null;
+  const streak = touchStreak(state.daily.date);
+  $('#storytoon').innerHTML = coverHtml(st) + resumeHtml() + dailyHtml(state.daily, streak)
+    + st.episodes.map(episodeHtml).join('')
+    + pairTeaserHtml()
+    + notebookHtml(st);
+  $('#ep-nav').innerHTML = epNavHtml(st);
+  bindEpisodeNav(st);
+  bindChoices();
+  bindCutShare();
+  bindDaily(state.daily);
+  bindPairTeaser();
+  bindResume();
+  setupToonReveal();
+  updateAiState();
+  if (keep) {
+    const el = document.getElementById(keep);
+    if (el) el.scrollIntoView({ block: 'start' });
+  } else {
+    jumpToHashCut();
+  }
+}
+
+function applyAiEpisodes(aiEps, model, partial = false) {
+  const st = state.storytoon;
+  if (!st) return;
+  const local = state.localEpisodes || st.episodes;
+  state.localEpisodes = local;
+  const merged = aiEps.concat(local.slice(aiEps.length));
+  state.storytoon = { ...st, episodes: merged, cutCount: merged.reduce((a, e) => a + e.cuts.length, 0), ai: { model, partial } };
+  state.storytoon.cover = { ...st.cover, chars: `${state.storytoon.cutCount}컷 · 7장 · 선택지 3개 · AI 맞춤` };
+}
+
+function updateAiState() {
+  const el = $('#ai-state');
+  if (!el) return;
+  const st = state.storytoon;
+  const cfg = getScriptConfig();
+  if (st && st.ai) {
+    el.innerHTML = `✦ <b>AI 맞춤 대본</b> · ${escapeHtml(st.ai.model || 'LLM')}${st.ai.partial ? ' · 일부 장은 로컬 대본' : ''}`;
+    el.classList.add('on');
+    $('#ai-open').textContent = '✦ AI 대본 다시 짓기';
+  } else if (scriptReady(cfg)) {
+    el.innerHTML = `${scriptModeLabel(cfg)} 준비됨 — <b>AI 대본 짓기</b>를 누르면 이 사주로 다시 씁니다`;
+    el.classList.remove('on');
+    $('#ai-open').textContent = '✦ AI 대본 설정';
+  } else {
+    el.innerHTML = '지금은 <b>로컬 초장편 대본</b> · 키 없이 바로 읽기';
+    el.classList.remove('on');
+    $('#ai-open').textContent = '✦ AI 대본 설정';
+  }
+}
+
+function setAiProgress(show, line, count) {
+  const box = $('#ai-progress');
+  if (!box) return;
+  box.hidden = !show;
+  if (line != null) $('#ai-progress-line').textContent = line;
+  if (count != null) $('#ai-progress-count').textContent = count;
+}
+
+function syncAiForm(cfg) {
+  $$('input[name="ai-mode"]').forEach(r => { r.checked = r.value === cfg.mode; });
+  $('#ai-proxy').value = cfg.proxyUrl || '';
+  $('#ai-provider').value = cfg.provider || 'openai';
+  $('#ai-model').value = cfg.model || '';
+  $('#ai-key').value = cfg.apiKey || '';
+  $('#ai-proxy-field').hidden = cfg.mode !== 'proxy';
+  $('#ai-direct-field').hidden = cfg.mode !== 'direct';
+}
+
+function readAiForm() {
+  const mode = ($$('input[name="ai-mode"]').find(r => r.checked) || {}).value || 'off';
+  return {
+    mode,
+    proxyUrl: $('#ai-proxy').value.trim(),
+    provider: $('#ai-provider').value,
+    model: $('#ai-model').value.trim(),
+    apiKey: $('#ai-key').value.trim(),
+    auto: true
+  };
+}
+
+async function runAiScript() {
+  if (!state.chart || !state.storytoon) return toast('먼저 사주를 펼쳐주세요.');
+  const cfg = getScriptConfig();
+  if (!scriptReady(cfg)) {
+    openModal('#ai-modal');
+    syncAiForm(cfg);
+    return toast('프록시 URL이나 API 키를 먼저 넣어주세요.');
+  }
+  state.aiRun = { cancelled: false };
+  const local = state.localEpisodes || state.storytoon.episodes;
+  state.localEpisodes = local;
+  setAiProgress(true, '1장 선공개를 준비하는 중 — 도사님이 찻잎을 고르고 있습니다', `0 / ${local.length}`);
+  try {
+    const result = await generateToonScript({
+      chart: state.chart, report: state.report, deep: state.deep, toon: { ...state.storytoon, episodes: local }, cfg,
+      onStatus: ({ phase, i, total, label }) => {
+        if (state.aiRun.cancelled) return;
+        if (phase === 'writing') setAiProgress(true, `${label} · 대본을 짓는 중 (${i + 1}장째)`, `${i} / ${total}`);
+      },
+      onEpisode: (ep, i, total, all) => {
+        if (state.aiRun.cancelled) return;
+        applyAiEpisodes(all, ep.ai ? ep.ai.model : 'LLM', false);
+        paintToon(i === 0 ? null : `ep${i}`);
+        setAiProgress(true, i === 0 ? '1장 선공개 — 나머지 잔을 우리는 중' : `${ep.no} 도착`, `${i + 1} / ${total}`);
+        if (i === 0) toast('1장 선공개 — 도사님이 나머지 잔을 우리고 있어요.');
+      }
+    });
+    if (state.aiRun.cancelled) { toast('AI 대본 생성을 멈췄어요. 지금까지 받은 장까지만 반영됩니다.'); return; }
+    if (result.partial) {
+      applyAiEpisodes(result.episodes, result.model || 'LLM', true);
+      paintToon('ep0');
+      toast(`AI 대본 일부만 받았어요 (${result.error || '응답 오류'}) — 남은 장은 로컬 대본입니다.`);
+    } else {
+      applyAiEpisodes(result.episodes, result.model || 'LLM', false);
+      paintToon('ep0');
+      toast(`AI 맞춤 대본 완성 — ${result.episodes.reduce((a, e) => a + e.cuts.length, 0)}컷`);
+    }
+  } catch (e) {
+    console.warn('[app] AI 대본 실패', e);
+    toast(`AI 대본을 받지 못했어요: ${String(e.message || e).slice(0, 80)} — 로컬 대본 그대로 둡니다.`);
+  } finally {
+    setAiProgress(false);
+  }
+}
+
+function initAiUi() {
+  const openBtn = $('#ai-open');
+  if (openBtn) openBtn.addEventListener('click', () => {
+    const cfg = getScriptConfig();
+    if (state.storytoon && state.storytoon.ai) {
+      // 이미 AI 대본이면: 다시 짓기
+      clearCachedScript(state.chart, cfg);
+      runAiScript();
+      return;
+    }
+    openModal('#ai-modal');
+    syncAiForm(cfg);
+  });
+  $$('input[name="ai-mode"]').forEach(r => r.addEventListener('change', () => {
+    const mode = ($$('input[name="ai-mode"]').find(x => x.checked) || {}).value;
+    $('#ai-proxy-field').hidden = mode !== 'proxy';
+    $('#ai-direct-field').hidden = mode !== 'direct';
+  }));
+  const save = $('#ai-save');
+  if (save) save.addEventListener('click', () => {
+    const cfg = saveScriptConfig(readAiForm());
+    syncAiForm(cfg);
+    updateAiState();
+    toast(cfg.mode === 'off' ? '로컬 대본으로 설정했어요.' : 'AI 설정을 저장했어요. (이 브라우저에만)');
+  });
+  const test = $('#ai-test');
+  if (test) test.addEventListener('click', async () => {
+    const cfg = saveScriptConfig(readAiForm());
+    syncAiForm(cfg);
+    const out = $('#ai-result');
+    if (!scriptReady(cfg)) { out.textContent = '프록시 URL 또는 API 키를 먼저 입력하세요.'; return; }
+    test.disabled = true;
+    out.textContent = '연결 확인 중… (한 컷짜리 대본을 청해 봅니다)';
+    try {
+      const r = await testConnection(cfg);
+      out.textContent = `✅ 연결 성공 · ${r.model} · ${r.ms}ms`;
+      updateAiState();
+    } catch (e) {
+      out.textContent = `❌ 실패: ${e.message} — CORS·키·모델명을 확인하세요.`;
+    } finally { test.disabled = false; }
+  });
+  const run = $('#ai-run');
+  if (run) run.addEventListener('click', () => {
+    saveScriptConfig(readAiForm());
+    closeModal('#ai-modal');
+    runAiScript();
+  });
+  const cancel = $('#ai-cancel');
+  if (cancel) cancel.addEventListener('click', () => {
+    if (state.aiRun) state.aiRun.cancelled = true;
+    setAiProgress(false);
+    toast('AI 대본 생성을 멈췄어요.');
+  });
+  updateAiState();
+}
+
 initForm();
+initAiUi();
