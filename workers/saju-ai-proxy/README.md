@@ -36,14 +36,17 @@ curl https://saju-ai-proxy.<계정>.workers.dev/health
 # {"ok":true,"provider":"openai","model":"gpt-4o-mini","cors":"...","rateLimit":"memory","maxPerDay":200}
 ```
 
-## 2. 사이트에 연결
+## 2. 사이트에 연결 (방문자에게는 아무것도 묻지 않음)
 
-1. 사주각에서 사주를 펼친 뒤 상단 **`✦ AI 대본 설정`** 클릭
-2. **Cloudflare 프록시** 선택 → Worker URL 입력 → **연결 테스트** → **저장**
-3. **AI 대본 짓기** → 1장(프롤로그)이 먼저 열리고, 나머지 잔이 순서대로 도착합니다.
+1. `assets/js/aiClient.js`를 열고 상단의 `CLOUDFLARE_WORKER_URL`에 Worker URL을 넣습니다.
+   ```js
+   export const CLOUDFLARE_WORKER_URL = 'https://saju-ai-proxy.<계정>.workers.dev';
+   ```
+2. 끝입니다. 이제 방문자가 생년월일만 넣고 사주를 펼치면 **자동으로** 이 사주로 대본을 짓습니다(1장 선공개 → 나머지 잔 순서대로). 상수가 비어 있으면 로컬 90컷으로 바로 열립니다.
+3. 화면에는 설정 버튼·모달이 없습니다. 중간에 실패한 장은 로컬 대본으로 자동 폴백합니다.
 
-> 프록시 URL은 사용자 브라우저의 `localStorage`에만 저장됩니다. 사이트 코드에는 아무 키도 들어가지 않습니다.
-> 배포 없이 빠르게 확인하려면 `내 API 키` 모드를 쓰세요(테스트 전용).
+> 사이트 코드에는 아무 키도 들어가지 않습니다(키는 워커 Secret).
+> 확인용으로 한 번만 바꿔 보고 싶다면 페이지에 `window.SAJU_AI_CONFIG = { proxyUrl: '…' }`를 넣어 덮어쓸 수 있습니다.
 
 ## 3. 설정 항목
 

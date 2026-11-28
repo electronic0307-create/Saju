@@ -5,9 +5,8 @@ import { computeChart, compatibility, CITIES } from './saju-engine.js';
 import { buildReport, buildCompatibility } from './saju-text.js';
 import { STEMS, BRANCHES, OHAENG, EL_COLOR, SINSAL, SIPSUNG } from './saju-data.js';
 import {
-  aiAvailable, aiExplain, getScriptConfig, saveScriptConfig, clearScriptConfig,
-  scriptReady, scriptModeLabel, generateToonScript, testConnection,
-  loadCachedScript, clearCachedScript
+  aiAvailable, aiExplain, getScriptConfig,
+  scriptReady, generateToonScript, loadCachedScript
 } from './aiClient.js';
 import { scoreSaju } from './saju-score.js';
 import { buildWebtoon } from './saju-webtoon.js';
@@ -49,6 +48,11 @@ function initForm() {
   $('#btn-reset').addEventListener('click', () => {
     document.body.classList.remove('unlocked');
     state.unlocked = false;
+    /* 돌아가면 짓던 AI 대본도 멈춘다(새 사주로 다시 펼치면 새로 짓는다) */
+    if (state.aiRun) state.aiRun.cancelled = true;
+    state.aiRunning = false;
+    aiRunToken++;
+    setAiProgress(false);
     $('#view-result').classList.remove('show');
     $('#view-compat').classList.remove('show');
     $('#view-landing').classList.remove('hidden');
@@ -156,6 +160,10 @@ function submit() {
   state.input = input;
   const btn = $('#btn-submit');
   btn.disabled = true; btn.textContent = '만세력 계산 중…';
+  /* 새 사주로 다시 펼 때는 이전 AI 생성 상태를 비운다 */
+  if (state.aiRun) state.aiRun.cancelled = true;
+  state.aiRunning = false;
+  autoAiKey = null;
   setTimeout(() => {
     try {
       state.chart = computeChart(input);
@@ -251,6 +259,10 @@ function render() {
     }
   }
   paintToon();
+
+  /* AI 대본 — 코드에 프록시가 세팅돼 있으면 방문자에게 묻지 않고 이 사주에 맞춰 다시 짓는다.
+     세팅이 없으면 위에서 그린 로컬 90컷이 그대로 남는다. */
+  autoAiScript();
 
   /* paid */
   $('#month-grid').innerHTML = deep.months.map(m => `
@@ -1689,7 +1701,6 @@ function paintToon(anchorCut) {
   bindPairTeaser();
   bindResume();
   setupToonReveal();
-  updateAiState();
   if (keep) {
     const el = document.getElementById(keep);
     if (el) el.scrollIntoView({ block: 'start' });
@@ -1708,26 +1719,6 @@ function applyAiEpisodes(aiEps, model, partial = false) {
   state.storytoon.cover = { ...st.cover, chars: `${state.storytoon.cutCount}컷 · 7장 · 선택지 3개 · AI 맞춤` };
 }
 
-function updateAiState() {
-  const el = $('#ai-state');
-  if (!el) return;
-  const st = state.storytoon;
-  const cfg = getScriptConfig();
-  if (st && st.ai) {
-    el.innerHTML = `✦ <b>AI 맞춤 대본</b> · ${escapeHtml(st.ai.model || 'LLM')}${st.ai.partial ? ' · 일부 장은 로컬 대본' : ''}`;
-    el.classList.add('on');
-    $('#ai-open').textContent = '✦ AI 대본 다시 짓기';
-  } else if (scriptReady(cfg)) {
-    el.innerHTML = `${scriptModeLabel(cfg)} 준비됨 — <b>AI 대본 짓기</b>를 누르면 이 사주로 다시 씁니다`;
-    el.classList.remove('on');
-    $('#ai-open').textContent = '✦ AI 대본 설정';
-  } else {
-    el.innerHTML = '지금은 <b>로컬 초장편 대본</b> · 키 없이 바로 읽기';
-    el.classList.remove('on');
-    $('#ai-open').textContent = '✦ AI 대본 설정';
-  }
-}
-
 function setAiProgress(show, line, count) {
   const box = $('#ai-progress');
   if (!box) return;
@@ -1736,36 +1727,16 @@ function setAiProgress(show, line, count) {
   if (count != null) $('#ai-progress-count').textContent = count;
 }
 
-function syncAiForm(cfg) {
-  $$('input[name="ai-mode"]').forEach(r => { r.checked = r.value === cfg.mode; });
-  $('#ai-proxy').value = cfg.proxyUrl || '';
-  $('#ai-provider').value = cfg.provider || 'openai';
-  $('#ai-model').value = cfg.model || '';
-  $('#ai-key').value = cfg.apiKey || '';
-  $('#ai-proxy-field').hidden = cfg.mode !== 'proxy';
-  $('#ai-direct-field').hidden = cfg.mode !== 'direct';
-}
-
-function readAiForm() {
-  const mode = ($$('input[name="ai-mode"]').find(r => r.checked) || {}).value || 'off';
-  return {
-    mode,
-    proxyUrl: $('#ai-proxy').value.trim(),
-    provider: $('#ai-provider').value,
-    model: $('#ai-model').value.trim(),
-    apiKey: $('#ai-key').value.trim(),
-    auto: true
-  };
-}
+let aiRunToken = 0;
 
 async function runAiScript() {
-  if (!state.chart || !state.storytoon) return toast('먼저 사주를 펼쳐주세요.');
+  if (!state.chart || !state.storytoon) return;
   const cfg = getScriptConfig();
-  if (!scriptReady(cfg)) {
-    openModal('#ai-modal');
-    syncAiForm(cfg);
-    return toast('프록시 URL이나 API 키를 먼저 넣어주세요.');
-  }
+  if (!scriptReady(cfg)) return;          // 설정이 없으면 로컬 90컷 그대로
+  if (state.aiRunning) return;            // 이미 짓는 중이면 중복 실행 방지
+  state.aiRunning = true;
+  const token = ++aiRunToken;             // 새 사주를 펼치면 이전 실행은 무효화된다
+  const stale = () => token !== aiRunToken;
   state.aiRun = { cancelled: false };
   const local = state.localEpisodes || state.storytoon.episodes;
   state.localEpisodes = local;
@@ -1773,12 +1744,13 @@ async function runAiScript() {
   try {
     const result = await generateToonScript({
       chart: state.chart, report: state.report, deep: state.deep, toon: { ...state.storytoon, episodes: local }, cfg,
+      shouldStop: () => stale() || state.aiRun.cancelled,
       onStatus: ({ phase, i, total, label }) => {
-        if (state.aiRun.cancelled) return;
+        if (stale() || state.aiRun.cancelled) return;
         if (phase === 'writing') setAiProgress(true, `${label} · 대본을 짓는 중 (${i + 1}장째)`, `${i} / ${total}`);
       },
       onEpisode: (ep, i, total, all) => {
-        if (state.aiRun.cancelled) return;
+        if (stale() || state.aiRun.cancelled) return;
         const anchor = i === 0 ? null : currentTopCutId();
         applyAiEpisodes(all, ep.ai ? ep.ai.model : 'LLM', false);
         paintToon(anchor);
@@ -1790,7 +1762,8 @@ async function runAiScript() {
         if (i === 0) toast('1장 선공개 — 도사님이 나머지 잔을 우리고 있어요.');
       }
     });
-    if (state.aiRun.cancelled) { toast('AI 대본 생성을 멈췄어요. 지금까지 받은 장까지만 반영됩니다.'); return; }
+    if (stale()) return;                                    // 그새 다른 사주를 펼쳤다
+    if (state.aiRun.cancelled) { toast('AI 대본 지음을 멈췄어요. 지금까지 받은 장까지만 반영됩니다.'); return; }
     if (result.partial) {
       applyAiEpisodes(result.episodes, result.model || 'LLM', true);
       paintToon('ep0');
@@ -1801,68 +1774,40 @@ async function runAiScript() {
       toast(`AI 맞춤 대본 완성 — ${result.episodes.reduce((a, e) => a + e.cuts.length, 0)}컷`);
     }
   } catch (e) {
+    if (stale()) return;
     console.warn('[app] AI 대본 실패', e);
     toast(`AI 대본을 받지 못했어요: ${String(e.message || e).slice(0, 80)} — 로컬 대본 그대로 둡니다.`);
   } finally {
-    setAiProgress(false);
+    if (!stale()) {                       // 새 실행이 있으면 배너·상태는 그쪽이 쥔다
+      setAiProgress(false);
+      state.aiRunning = false;
+    }
   }
 }
 
-function initAiUi() {
-  const openBtn = $('#ai-open');
-  if (openBtn) openBtn.addEventListener('click', () => {
-    const cfg = getScriptConfig();
-    if (state.storytoon && state.storytoon.ai) {
-      // 이미 AI 대본이면: 다시 짓기
-      clearCachedScript(state.chart, cfg);
-      runAiScript();
-      return;
-    }
-    openModal('#ai-modal');
-    syncAiForm(cfg);
-  });
-  $$('input[name="ai-mode"]').forEach(r => r.addEventListener('change', () => {
-    const mode = ($$('input[name="ai-mode"]').find(x => x.checked) || {}).value;
-    $('#ai-proxy-field').hidden = mode !== 'proxy';
-    $('#ai-direct-field').hidden = mode !== 'direct';
-  }));
-  const save = $('#ai-save');
-  if (save) save.addEventListener('click', () => {
-    const cfg = saveScriptConfig(readAiForm());
-    syncAiForm(cfg);
-    updateAiState();
-    toast(cfg.mode === 'off' ? '로컬 대본으로 설정했어요.' : 'AI 설정을 저장했어요. (이 브라우저에만)');
-  });
-  const test = $('#ai-test');
-  if (test) test.addEventListener('click', async () => {
-    const cfg = saveScriptConfig(readAiForm());
-    syncAiForm(cfg);
-    const out = $('#ai-result');
-    if (!scriptReady(cfg)) { out.textContent = '프록시 URL 또는 API 키를 먼저 입력하세요.'; return; }
-    test.disabled = true;
-    out.textContent = '연결 확인 중… (한 컷짜리 대본을 청해 봅니다)';
-    try {
-      const r = await testConnection(cfg);
-      out.textContent = `✅ 연결 성공 · ${r.model} · ${r.ms}ms`;
-      updateAiState();
-    } catch (e) {
-      out.textContent = `❌ 실패: ${e.message} — CORS·키·모델명을 확인하세요.`;
-    } finally { test.disabled = false; }
-  });
-  const run = $('#ai-run');
-  if (run) run.addEventListener('click', () => {
-    saveScriptConfig(readAiForm());
-    closeModal('#ai-modal');
-    runAiScript();
-  });
+/* AI 대본 — 방문자에게는 묻지 않는다. 코드에 프록시가 세팅돼 있으면 자동,
+   없으면 로컬 90컷 그대로. 화면에 남는 건 진행 배너와 '중단' 버튼뿐. */
+let autoAiKey = null;
+
+function autoAiScript() {
+  if (!state.chart || !state.storytoon) return;
+  const cfg = getScriptConfig();
+  if (!scriptReady(cfg) || cfg.auto === false) return;   // 설정 없음 → 로컬 초장편
+  if (state.storytoon.ai) return;                        // 캐시된 AI 대본을 이미 붙임
+  const key = `${state.chart.ilju}_${state.chart.meta.solar}_${state.chart.meta.solarTime}`;
+  if (autoAiKey === key) return;                         // 같은 사주로 두 번 짓지 않음
+  autoAiKey = key;
+  runAiScript();
+}
+
+function initAiProgress() {
   const cancel = $('#ai-cancel');
   if (cancel) cancel.addEventListener('click', () => {
     if (state.aiRun) state.aiRun.cancelled = true;
     setAiProgress(false);
-    toast('AI 대본 생성을 멈췄어요.');
+    toast('AI 대본 지음을 멈췄어요. 지금까지 받은 장까지만 반영됩니다.');
   });
-  updateAiState();
 }
 
 initForm();
-initAiUi();
+initAiProgress();

@@ -7,12 +7,13 @@
  *     프롬프트 컨텍스트로 묶어, 장(프롤로그·제1~6잔)마다 컷 대본 JSON을 받아
  *     기존 만화 뷰어에 그대로 렌더링합니다.
  *
- * 연결 3단계
- *  - proxy  : Cloudflare Worker 프록시 URL (키는 워커가 보관) ← 실서비스 권장
- *  - direct : 사용자가 자기 OpenAI / Gemini 키를 직접 입력 (브라우저에서만 호출)
- *  - off    : 아무 설정 없음 → 0.1초 만에 로컬 초장편 대본(87~90컷)이 열립니다.
+ * 연결은 **방문자에게 묻지 않습니다.** (v8.2)
+ *  - `DEFAULT_SCRIPT_CONFIG.proxyUrl`(아래 `CLOUDFLARE_WORKER_URL`)이 채워져 있으면
+ *    사주를 펼치는 순간 자동으로 AI 맞춤 대본을 짓습니다(진행 배너 + 1장 선공개).
+ *  - 비어 있으면 0.1초 만에 로컬 초장편 대본(90컷)이 그대로 열립니다.
+ *  - 방문자 화면에는 설정 버튼·모달이 없습니다. 모드 선택 UI도 없습니다.
  *
- * ⚠️ API 키는 localStorage에만 저장하고 코드에 절대 하드코딩하지 않습니다.
+ * ⚠️ API 키는 코드에 절대 하드코딩하지 않습니다(프록시 워커 Secret에 보관).
  *    원국 계산은 절대 LLM에 맡기지 않습니다. 계산된 사실만 넘기고 '대본'만 요청합니다.
  */
 
@@ -20,20 +21,38 @@ const LS_KEY = 'sajugak_ai_v8';
 const SESSION_KEY = 'sajugak_ai_script_v8';
 
 /* ============================================================
-   1. 설정
+   1. 설정 — 방문자에게는 보이지 않는 '코드 한 곳' 설정
    ============================================================ */
+
+/* ★ 여기에 Cloudflare Worker 프록시 주소를 넣으면 끝입니다.
+      예: 'https://saju-ai-proxy.my-account.workers.dev'
+   비워 두면 로컬 90컷 대본으로 바로 열립니다(서버·키 없이). */
+export const CLOUDFLARE_WORKER_URL = '';
+
+export const DEFAULT_SCRIPT_CONFIG = {
+  proxyUrl: CLOUDFLARE_WORKER_URL, // '' → 로컬 초장편
+  provider: 'openai',              // 프록시가 대신 고르므로 보통 비워 둠
+  model: '',
+  apiKey: '',                      // 브라우저에 키를 넣지 않습니다
+  auto: true                       // 설정돼 있으면 묻지 않고 자동 생성
+};
+
 export function getScriptConfig() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch { saved = {}; }
-  const w = (typeof window !== 'undefined' && window.SAJU_AI_CONFIG) || {};
-  const mode = saved.mode || (w.proxyUrl ? 'proxy' : (w.provider && w.apiKey ? 'direct' : 'off'));
+  const base = {
+    ...DEFAULT_SCRIPT_CONFIG,
+    ...((typeof window !== 'undefined' && window.SAJU_AI_CONFIG) || {})
+  };
+  const proxyUrl = String(base.proxyUrl || '').trim();
+  const apiKey = String(base.apiKey || '').trim();
+  // 모드 선택은 UI가 아니라 '무엇이 준비돼 있는지'로 정해집니다.
+  const mode = proxyUrl ? 'proxy' : (apiKey ? 'direct' : 'off');
   return {
-    mode,                                              // 'proxy' | 'direct' | 'off'
-    proxyUrl: (saved.proxyUrl || w.proxyUrl || '').trim(),
-    provider: saved.provider || w.provider || 'openai', // 'openai' | 'gemini'
-    apiKey: saved.apiKey || w.apiKey || '',
-    model: saved.model || w.model || '',
-    auto: saved.auto !== false
+    mode,                       // 'proxy' | 'direct' | 'off' (내부 판별용)
+    proxyUrl,
+    provider: base.provider || 'openai',
+    apiKey,
+    model: base.model || '',
+    auto: base.auto !== false
   };
 }
 
@@ -308,7 +327,7 @@ export function mergeEpisode(localEp, raw) {
 /* ============================================================
    5. 메인 — 장 단위로 순차 생성, 첫 장이 오면 바로 선공개
    ============================================================ */
-export async function generateToonScript({ chart, report, deep, toon, onStatus, onEpisode, cfg = getScriptConfig() }) {
+export async function generateToonScript({ chart, report, deep, toon, onStatus, onEpisode, shouldStop, cfg = getScriptConfig() }) {
   if (!scriptReady(cfg)) throw new Error('AI 연결이 설정되지 않았습니다');
   const cached = loadCachedScript(chart, cfg);
   if (cached && Array.isArray(cached.episodes) && cached.episodes.length) {
@@ -319,6 +338,10 @@ export async function generateToonScript({ chart, report, deep, toon, onStatus, 
   const out = [];
   let prevTail = '';
   for (let i = 0; i < toon.episodes.length; i++) {
+    // 중단(또는 그새 다른 사주를 펼침)이면 더 창을 낭비하지 않는다
+    if (shouldStop && shouldStop()) {
+      return { episodes: out, ai: true, model: (out[0] && out[0].ai ? out[0].ai.model : (cfg.model || cfg.provider)), partial: true, aborted: true };
+    }
     const localEp = toon.episodes[i];
     onStatus && onStatus({ phase: 'writing', i, total: toon.episodes.length, label: localEp.no });
     const brief = episodeBrief(localEp, prevTail);
@@ -344,6 +367,7 @@ export async function generateToonScript({ chart, report, deep, toon, onStatus, 
     prevTail = (lastCut.bubbles[lastCut.bubbles.length - 1] || {}).text || lastCut.narr[0] || '';
     onEpisode && onEpisode(merged, i, toon.episodes.length, out);
   }
+  if (shouldStop && shouldStop()) return { episodes: out, ai: true, model: (out[0] && out[0].ai ? out[0].ai.model : (cfg.model || cfg.provider)), partial: true, aborted: true };
   const result = { episodes: out, ai: true, model: out[0] && out[0].ai ? out[0].ai.model : (cfg.model || cfg.provider), at: Date.now() };
   saveCachedScript(chart, result, cfg);
   return result;
