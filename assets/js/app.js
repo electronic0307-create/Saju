@@ -9,13 +9,16 @@ import { scoreSaju } from './saju-score.js';
 import { buildWebtoon } from './saju-webtoon.js';
 import { buildDeep } from './saju-deep.js';
 import { buildStorytoon } from './saju-storytoon.js';
+import { buildDailyCut } from './saju-daily.js';
+import { buildPairToon } from './saju-pair.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const state = {
   input: null, chart: null, report: null, unlocked: false,
-  theme: 'life', secondGender: 'M', compat: null, score: null, deep: null
+  theme: 'life', secondGender: 'M', compat: null, score: null, deep: null,
+  storytoon: null, daily: null, pair: null, cut: null
 };
 
 /* ---------------- form ---------------- */
@@ -230,14 +233,25 @@ function render() {
 
   drawRadar(c.ohaeng.count);
 
-  /* 장편 스크롤 웹툰 */
+  /* 장편 스크롤 웹툰 — 6잔의 차 */
   const st = buildStorytoon(c, r, score, deep);
   state.storytoon = st;
-  $('#storytoon').innerHTML = coverHtml(st) + st.episodes.map(episodeHtml).join('') + notebookHtml(st);
+  const daily = buildDailyCut(c, st);
+  state.daily = daily;
+  const streak = touchStreak(daily.date);
+  $('#storytoon').innerHTML = coverHtml(st) + resumeHtml() + dailyHtml(daily, streak)
+    + st.episodes.map(episodeHtml).join('')
+    + pairTeaserHtml()
+    + notebookHtml(st);
   $('#ep-nav').innerHTML = epNavHtml(st);
   bindEpisodeNav(st);
   bindChoices();
+  bindCutShare();
+  bindDaily(daily);
+  bindPairTeaser();
+  bindResume();
   setupToonReveal();
+  jumpToHashCut();
 
   /* paid */
   $('#month-grid').innerHTML = deep.months.map(m => `
@@ -441,17 +455,109 @@ function coverHtml(st) {
       : st.cover.scene}</div>
     <div class="cover-veil"></div>
     <div class="cover-body">
-      <span class="cover-kicker">四柱閣 · 장편 스토리툰</span>
+      <span class="cover-kicker">${escapeHtml(st.cover.kicker || '四柱閣 · 연속 웹툰')}</span>
       <h2 class="cover-title">${escapeHtml(st.cover.title)}</h2>
       <p class="cover-sub">${escapeHtml(st.cover.sub)}</p>
       <p class="cover-tag">${escapeHtml(st.cover.tagline)}</p>
-      <div class="cover-meta"><span>${escapeHtml(st.cover.chars)}</span><span>무료 6화 + 특별편</span></div>
-      <a class="btn primary" href="#ep0">1화부터 정주행 →</a>
+      <div class="cover-meta"><span>${escapeHtml(st.cover.chars)}</span><span>무료 6잔 + 특별편</span></div>
+      <a class="btn primary" href="#ep0">00:17, 문을 열고 들어가기 →</a>
     </div>
   </section>`;
 }
 
+/* ---------------- 오늘의 문패 ---------------- */
+function touchStreak(today) {
+  let s = { last: '', n: 0 };
+  try { s = JSON.parse(localStorage.getItem('sajugak_daily') || '{}'); } catch {}
+  const d = new Date(`${today}T00:00:00`);
+  const prev = s.last ? new Date(`${s.last}T00:00:00`) : null;
+  const diff = prev ? Math.round((d - prev) / 86400000) : -1;
+  if (!s.last || diff > 0) {
+    s.n = diff === 1 ? (s.n || 0) + 1 : 1;
+    s.last = today;
+    try { localStorage.setItem('sajugak_daily', JSON.stringify(s)); } catch {}
+  }
+  return s.n || 1;
+}
+
+function dailyHtml(d, streak) {
+  return `
+  <section class="daily-plaque" id="daily">
+    <div class="dp-rod"></div>
+    <div class="dp-head">
+      <span class="dp-kicker">오늘의 문패</span>
+      <span class="dp-date">${escapeHtml(d.dateLabel)} · ${escapeHtml(d.iljin)}</span>
+    </div>
+    <div class="dp-body">
+      <div class="dp-img">
+        <img src="assets/img/toon/${d.card.img}.webp" alt="${escapeHtml(d.card.title)}" loading="lazy" decoding="async" style="object-position:${d.card.pos}">
+        <span class="dp-tag">오늘의 1컷</span>
+      </div>
+      <div class="dp-txt">
+        <p class="dp-cup">오늘의 찻잔 — ${escapeHtml(d.cupName)}</p>
+        <p class="dp-line">${escapeHtml(d.line)}</p>
+        <p class="dp-quote">“${escapeHtml(d.card.line)}”</p>
+        <div class="dp-meter">
+          <span class="dp-mk">찻잔 온도</span>
+          <span class="dp-bar"><i style="width:${d.heat}%"></i></span>
+          <b>${d.heat}°</b>
+        </div>
+        <div class="dp-meta">
+          <span>행운의 시간 <b>${escapeHtml(d.luckyTime)}</b></span>
+          <span>행운의 자리 <b>${escapeHtml(d.luckyPlace)}</b></span>
+          <span>${escapeHtml(d.color.name)} <i class="dp-sw" style="background:${d.color.hex}"></i></span>
+        </div>
+        <div class="dp-actions">
+          <button type="button" class="dp-btn" data-daily="save">🖼 1컷 저장</button>
+          <button type="button" class="dp-btn" data-daily="share">🔗 운세 보내기</button>
+        </div>
+      </div>
+    </div>
+    <div class="dp-foot">
+      <span>내일의 찻잔 — ${escapeHtml(d.tomorrow.rel)} · ${escapeHtml(d.tomorrow.line.split('.')[0])}</span>
+      <span class="dp-streak">${streak > 1 ? `🔥 ${streak}일째 출석` : '오늘 첫 잔'}</span>
+    </div>
+  </section>`;
+}
+
+function resumeHtml() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem('sajugak_resume') || 'null'); } catch {}
+  if (!r || !r.cut || !state.storytoon) return '';
+  const ep = state.storytoon.episodes.find(e => e.cuts.some(c => c.id === r.cut));
+  if (!ep) return '';
+  return `<div class="resume-chip" id="resume-chip" data-cut="${escapeHtml(r.cut)}">
+    <span>지난번 여기까지 읽었어요</span><b>${escapeHtml(ep.cup ? ep.cup.no : ep.no)} · ${escapeHtml(ep.title)}</b><i>이어 읽기 →</i>
+  </div>`;
+}
+
+/* ---------------- 궁합 티저 ---------------- */
+function pairTeaserHtml() {
+  return `
+  <section class="pair-teaser" id="pair-teaser">
+    <span class="pt-kicker">두 잔의 차 · 2인 궁합 특별편</span>
+    <h3>친구를 데려와</h3>
+    <p class="pt-lede">상대의 생년월일만 넣으면, 두 사람이 사주각에 나란히 앉아 차를 마시는 <b>5컷 특별편</b>이 열립니다. 점수가 아니라 ‘역할’로 풀어드려요.</p>
+    <div class="pt-form">
+      <div class="pt-row">
+        <input class="input" id="pt-name" type="text" placeholder="상대 이름 (선택)" maxlength="12">
+        <input class="input" id="pt-date" type="date" min="1900-01-01" max="2030-12-31" value="2001-05-20">
+      </div>
+      <div class="pt-row">
+        <input class="input" id="pt-time" type="time" value="10:00">
+        <div class="seg" id="pt-gender">
+          <button type="button" data-g="F" class="on">여자</button>
+          <button type="button" data-g="M">남자</button>
+        </div>
+        <button class="btn primary small" id="pt-run">두 잔 내리기</button>
+      </div>
+    </div>
+    <div id="pair-result"></div>
+  </section>`;
+}
+
 function episodeHtml(ep) {
+  const cup = ep.cup || {};
   return `
   <section class="episode" id="${ep.id}" data-ep="${ep.id}" data-tone="${ep.tone}">
     <header class="ep-banner">
@@ -459,7 +565,7 @@ function episodeHtml(ep) {
       <div class="ep-no">${escapeHtml(ep.no)}</div>
       <h3 class="ep-title">${escapeHtml(ep.title)}</h3>
       <p class="ep-sub">${escapeHtml(ep.sub)}</p>
-      <div class="ep-meta">${ep.cuts.length}컷</div>
+      <div class="ep-meta">${ep.cuts.length}컷${cup.taste ? ` · ${escapeHtml(cup.taste)}` : ''}</div>
       <div class="ep-rule"></div>
     </header>
     ${ep.cuts.map(cutHtml).join('')}
@@ -467,29 +573,33 @@ function episodeHtml(ep) {
     <div class="ep-end">
       <span class="ep-end-label">${escapeHtml(ep.end.label)}</span>
       <p>${escapeHtml(ep.end.line)}</p>
-      <div class="ep-next">다음 화 · ${escapeHtml(ep.end.next)}</div>
+      <div class="ep-next">다음 잔 · ${escapeHtml(ep.end.next)}</div>
     </div>
   </section>`;
 }
 
 function cutHtml(c) {
   const sfx = c.sfx ? `<span class="sfx" style="left:${c.sfx.x}%;top:${c.sfx.y}%;transform:rotate(${c.sfx.rot}deg);font-size:${c.sfx.size}px">${escapeHtml(c.sfx.text)}</span>` : '';
+  const aside = c.aside ? `<div class="cut-aside"><p>${escapeHtml(c.aside)}</p></div>` : '';
+  const foot = c.share ? `<div class="cut-foot"><button type="button" class="cut-save" data-cut="${c.id}">↗ 이 컷 저장 · 보내기</button></div>` : '';
   return `
-  ${c.narr.length ? `<div class="narr-bar${c.dark ? ' dark' : ''}"><p>${escapeHtml(c.narr[0])}</p></div>` : ''}
-  <article class="cut" id="${c.id}" data-h="${c.H}">
+  ${c.narr.length ? `<div class="narr-bar${c.dark ? ' dark' : ''}${c.gap ? ' gap-' + c.gap : ''}"><p>${escapeHtml(c.narr[0])}</p></div>` : ''}
+  <article class="cut" id="${c.id}" data-h="${c.H}" data-no="${c.no}"${c.share ? ' data-share="1"' : ''}>
     <div class="cut-stage has-img">
       <img class="cut-img" src="${c.img}" alt="${escapeHtml(c.imgAlt || '')}" loading="lazy" decoding="async" style="object-position:${c.imgPos}">
       ${c.bubbles.map(panelBubble).join('')}
       ${sfx}
     </div>
+    ${foot}
+    ${aside}
   </article>
   ${c.choice ? choiceHtml(c.choice) : ''}`;
 }
 
 function panelBubble(b) {
-  const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : 'say';
+  const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : b.kind === 'narr' ? 'narr' : 'say';
   const who = b.who === '도사' ? 'dosa' : b.who === '나' ? 'me' : 'other';
-  const label = kind === 'think' ? '' : `<span class="pb-who">${escapeHtml(b.who)}</span>`;
+  const label = kind === 'think' || kind === 'narr' ? '' : `<span class="pb-who">${escapeHtml(b.who)}</span>`;
   return `<div class="pb pb-${kind} who-${who} pos-${b.pos || 'tl'}">${label}<p>${escapeHtml(b.text)}</p></div>`;
 }
 
@@ -574,8 +684,409 @@ function setupToonReveal() {
   window.__toonRevealT = setTimeout(() => items.forEach(el => el.classList.add('in')), 5000);
 }
 
+/* =========================================================
+   컷 공유 · 저장 · 오늘의 문패 · 두 잔의 차
+   ========================================================= */
+function findCut(id) {
+  if (state.storytoon) {
+    for (const ep of state.storytoon.episodes) {
+      const c = ep.cuts.find(x => x.id === id);
+      if (c) return c;
+    }
+  }
+  if (state.pair) {
+    const c = state.pair.cuts.find(x => x.id === id);
+    if (c) return c;
+  }
+  return null;
+}
+
+function bindCutShare() {
+  document.querySelectorAll('#storytoon .cut-save, #pair-result .cut-save').forEach(btn => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      openCutSheet(btn.dataset.cut);
+    });
+  });
+}
+
+function openCutSheet(id) {
+  const cut = findCut(id);
+  if (!cut) return;
+  state.cut = cut;
+  let modal = $('#cut-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'modal cut-modal';
+    modal.id = 'cut-modal';
+    modal.innerHTML = `<div class="backdrop" data-close></div>
+      <div class="sheet">
+        <button class="close-x" data-close>×</button>
+        <div id="cut-sheet-body"></div>
+      </div>`;
+    document.body.appendChild(modal);
+    modal.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => modal.classList.remove('show')));
+  }
+  const line = cut.share || (cut.bubbles[0] && cut.bubbles[0].text) || cut.imgAlt;
+  $('#cut-sheet-body').innerHTML = `
+    <span class="cs-kicker">이 컷 보내기</span>
+    <p class="cs-line">${escapeHtml(line)}</p>
+    <div class="cs-btns">
+      <button class="btn primary block" id="cs-save">🖼 이 컷 이미지로 저장</button>
+      <button class="btn ghost block" id="cs-link" style="margin-top:8px">🔗 링크 복사 (이 컷부터 열림)</button>
+      <button class="btn ghost block" id="cs-share" style="margin-top:8px">📤 공유 시트 열기</button>
+    </div>
+    <p class="cs-note">링크에는 내 사주 정보(생년월일시)가 담깁니다. 필요한 사람에게만 보내세요.</p>`;
+  modal.classList.add('show');
+  $('#cs-save').addEventListener('click', () => { modal.classList.remove('show'); saveCutImage(cut); });
+  $('#cs-link').addEventListener('click', () => copyText(buildShareUrl(cut.id), '이 컷 링크를 복사했어요.'));
+  $('#cs-share').addEventListener('click', () => shareUrl(buildShareUrl(cut.id), '내 사주 웹툰 — 사주각', line));
+}
+
+/* ---------------- 오늘의 문패 ---------------- */
+function bindDaily(d) {
+  const root = $('#daily');
+  if (!root) return;
+  root.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.daily === 'save') saveDailyImage(d);
+    else {
+      const text = `${d.dateLabel} · ${d.iljin}\n${d.line}\n“${d.card.line}”\n\n사주각 — 오늘의 문패`;
+      const native = navigator.share;
+      if (native) {
+        native.call(navigator, { title: '오늘의 문패 — 사주각', text, url: buildShareUrl(null) }).catch(() => {
+          copyText(text + '\n' + buildShareUrl(null), '오늘의 운세를 복사했어요.');
+        });
+      } else copyText(text + '\n' + buildShareUrl(null), '오늘의 운세를 복사했어요.');
+    }
+  }));
+}
+
+/* ---------------- 두 잔의 차 (궁합 특별편) ---------------- */
+function bindPairTeaser() {
+  const run = $('#pt-run');
+  if (!run) return;
+  state.secondGender = 'F';
+  $$('#pt-gender button').forEach(b => b.addEventListener('click', () => {
+    state.secondGender = b.dataset.g;
+    $$('#pt-gender button').forEach(x => x.classList.toggle('on', x === b));
+  }));
+  run.addEventListener('click', () => {
+    if (!state.chart) return;
+    const dateStr = $('#pt-date').value;
+    if (!dateStr) return toast('상대 생년월일을 넣어주세요.');
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const [hh, mm] = ($('#pt-time').value || '12:00').split(':').map(Number);
+    const input = {
+      name: $('#pt-name').value.trim(), year: y, month: m, day: d, hour: hh || 0, minute: mm || 0,
+      calendar: 'solar', gender: state.secondGender, cityKey: state.input.cityKey,
+      trueSolar: state.input.trueSolar, useEot: state.input.useEot, sect: state.input.sect, timeKnown: true
+    };
+    const c2 = computeChart(input);
+    const sc = compatibility(state.chart, c2);
+    const txt = buildCompatibility(state.chart, c2, sc);
+    state.pair = buildPairToon(state.chart, c2, sc, txt);
+    state.compat = { chart: c2, score: sc, txt };
+    $('#pair-result').innerHTML = pairHtml(state.pair);
+    document.querySelectorAll('#pair-result .cut').forEach(el => el.classList.add('in'));
+    bindCutShare();
+    bindPairActions();
+    const el = $('#pair-ep');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+function pairHtml(pair) {
+  return `
+  <section class="pair-ep" id="pair-ep">
+    <header class="ep-banner pair-banner">
+      <span class="ep-mark">合</span>
+      <div class="ep-no">두 잔의 차 · 특별편</div>
+      <h3 class="ep-title">${escapeHtml(pair.title)}</h3>
+      <p class="ep-sub">${escapeHtml(pair.sub)}</p>
+      <div class="ep-meta">${pair.cuts.length}컷 · ${escapeHtml(pair.flowLine)}</div>
+      <div class="ep-rule"></div>
+    </header>
+    ${pair.cuts.map(cutHtml).join('')}
+    <div class="pair-card" id="pair-card">
+      <div class="pc-top">
+        <div class="pc-score"><b>${pair.score}</b><span>/100</span></div>
+        <div class="pc-txt"><strong>${escapeHtml(pair.grade)}</strong><p>${escapeHtml(pair.headline)}</p></div>
+      </div>
+      <ul class="pc-lines">${pair.lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
+      <div class="pc-roles">${pair.roles.map(r => `<span>${escapeHtml(r)}</span>`).join('')}</div>
+      <p class="pc-fight"><b>부딪히는 지점</b> ${escapeHtml(pair.fights)}</p>
+      <p class="pc-advice"><b>풀어가는 법</b> ${escapeHtml(pair.advice)}</p>
+      <div class="pc-actions">
+        <button class="btn ghost small" id="pair-save">🖼 궁합 카드 저장</button>
+        <button class="btn ghost small" id="pair-share">📤 친구에게 보내기</button>
+        <button class="btn ghost small" id="pair-more">💞 자세한 궁합 보기</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function bindPairActions() {
+  const pair = state.pair;
+  if (!pair) return;
+  $('#pair-save')?.addEventListener('click', () => savePairImage(pair));
+  $('#pair-share')?.addEventListener('click', () => {
+    const text = `${pair.title} — ${pair.score}점 · ${pair.grade}\n${pair.headline}\n“${pair.flowLine}”\n\n사주각 — 두 잔의 차`;
+    shareUrl(buildShareUrl(null), '두 잔의 차 — 사주각', text);
+  });
+  $('#pair-more')?.addEventListener('click', () => {
+    if (!state.compat) return;
+    $('#c-name').value = state.compat.chart.meta.name || '';
+    $('#c-date').value = state.compat.chart.meta.solar;
+    $('#c-time').value = state.compat.chart.meta.solarTime || '12:00';
+    state.secondGender = state.compat.chart.meta.gender || 'F';
+    $$('#c-gender-seg button').forEach(x => x.classList.toggle('on', x.dataset.g === state.secondGender));
+    openCompat();
+    runCompat();
+  });
+}
+
+/* ---------------- 이어 읽기 ---------------- */
+function bindResume() {
+  const chip = $('#resume-chip');
+  if (chip) chip.addEventListener('click', () => {
+    const t = document.getElementById(chip.dataset.cut);
+    if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if (window.__resumeTimer) clearInterval(window.__resumeTimer);
+  window.__resumeTimer = setInterval(() => {
+    if (!state.storytoon || !state.chart) return;
+    const cuts = [...document.querySelectorAll('#storytoon .cut')];
+    if (!cuts.length) return;
+    let last = null;
+    for (const c of cuts) {
+      if (c.getBoundingClientRect().top < window.innerHeight * .45) last = c; else break;
+    }
+    if (!last) return;
+    try {
+      localStorage.setItem('sajugak_resume', JSON.stringify({ cut: last.id, ilju: state.chart.ilju }));
+    } catch {}
+  }, 1200);
+}
+
+function jumpToHashCut() {
+  const m = location.hash.match(/[?&]c=([\w-]+)/);
+  if (!m) return;
+  const t = document.getElementById(m[1]);
+  if (!t) return;
+  setTimeout(() => t.scrollIntoView({ behavior: 'auto', block: 'start' }), 260);
+}
+
+/* ---------------- 공유 유틸 ---------------- */
+function buildShareUrl(cutId) {
+  const b64 = encodeShare().split('#s=')[1] || '';
+  return `${location.origin}${location.pathname}#s=${b64}${cutId ? `&c=${cutId}` : ''}`;
+}
+
+async function copyText(text, msg) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast(msg || '복사했어요.');
+}
+
+async function shareUrl(url, title, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return; } catch {}
+  }
+  copyText(`${text}\n${url}`, '링크를 복사했어요.');
+}
+
+/* ---------------- 캔버스 — 컷 이미지 ---------------- */
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = src;
+  });
+}
+
+function drawCover(g, img, x, y, w, h, pos) {
+  const [px, py] = String(pos || '50% 40%').split(/\s+/).map(v => parseFloat(v) / 100);
+  const scale = Math.max(w / img.width, h / img.height);
+  const sw = w / scale, sh = h / scale;
+  const sx = Math.max(0, Math.min(img.width - sw, (img.width - sw) * (px || .5)));
+  const sy = Math.max(0, Math.min(img.height - sh, (img.height - sh) * (py || .4)));
+  g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function roundRect2(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+function drawBrand(g, W, H, label) {
+  g.textAlign = 'left';
+  g.fillStyle = '#D9B36C'; g.font = '700 26px NoteSansKR, sans-serif';
+  g.fillText('四柱閣 · 사주각', 56, H - 54);
+  g.fillStyle = 'rgba(236,232,223,.55)'; g.font = '400 22px NoteSansKR, sans-serif';
+  g.textAlign = 'right';
+  g.fillText(label || 'sajugak — 내 여덟 글자를 우려낸 차 한 잔', W - 56, H - 54);
+  g.textAlign = 'left';
+}
+
+async function saveCutImage(cut) {
+  await document.fonts.ready;
+  const W = 1080, H = 1620, IMG_H = 1010;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#07090F'; g.fillRect(0, 0, W, H);
+  try {
+    const img = await loadImage(cut.img);
+    drawCover(g, img, 0, 0, W, IMG_H, cut.imgPos);
+  } catch {}
+  const grd = g.createLinearGradient(0, IMG_H - 260, 0, IMG_H);
+  grd.addColorStop(0, 'rgba(7,9,15,0)'); grd.addColorStop(1, 'rgba(7,9,15,.96)');
+  g.fillStyle = grd; g.fillRect(0, IMG_H - 260, W, 260);
+
+  let cy = IMG_H + 78;
+  g.fillStyle = '#D9B36C'; g.font = '700 24px NoteSansKR, sans-serif';
+  g.fillText(`제 ${cut.no} 컷`, 56, cy); cy += 34;
+  if (cut.narr && cut.narr[0]) {
+    g.fillStyle = 'rgba(236,232,223,.72)'; g.font = '400 27px NoteSansKR, sans-serif';
+    cy = wrapText(g, cut.narr[0], 56, cy + 8, W - 112, 40) + 40;
+  }
+  const lines = [];
+  cut.bubbles.forEach(b => {
+    if (b.who && b.kind !== 'think' && b.kind !== 'narr') lines.push([b.who, b.text]);
+    else lines.push(['', b.text]);
+  });
+  if (cut.aside) lines.push(['', cut.aside]);
+  for (const [who, text] of lines.slice(0, 4)) {
+    if (cy > H - 220) break;
+    if (who) {
+      g.fillStyle = who === '도사' ? '#9FB6E4' : '#E7C685';
+      g.font = '700 23px NoteSansKR, sans-serif';
+      g.fillText(who, 56, cy); cy += 32;
+    }
+    g.fillStyle = '#ECE8DF'; g.font = who ? '700 33px NoteSerifKR, serif' : '400 29px NoteSansKR, sans-serif';
+    cy = wrapText(g, `“${text}”`, 56, cy + 6, W - 112, 44) + 40;
+  }
+  g.fillStyle = 'rgba(217,179,108,.16)'; g.fillRect(56, H - 92, W - 112, 1);
+  drawBrand(g, W, H, '내 사주 웹툰 · sajugak');
+  downloadCanvas(cv, `사주각_${cut.no}컷.png`);
+  toast('이 컷을 이미지로 저장했어요.');
+}
+
+async function saveDailyImage(d) {
+  await document.fonts.ready;
+  const W = 1080, H = 1350, IMG_H = 700;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#07090F'; g.fillRect(0, 0, W, H);
+  try {
+    const img = await loadImage(`assets/img/toon/${d.card.img}.webp`);
+    drawCover(g, img, 0, 0, W, IMG_H, d.card.pos);
+  } catch {}
+  const grd = g.createLinearGradient(0, IMG_H - 220, 0, IMG_H + 20);
+  grd.addColorStop(0, 'rgba(7,9,15,0)'); grd.addColorStop(1, '#07090F');
+  g.fillStyle = grd; g.fillRect(0, IMG_H - 220, W, 240);
+
+  g.fillStyle = '#D9B36C'; g.font = '700 26px NoteSansKR, sans-serif';
+  g.fillText(`오늘의 문패 · ${d.dateLabel}`, 64, IMG_H + 78);
+  g.fillStyle = 'rgba(236,232,223,.6)'; g.font = '400 24px NoteSansKR, sans-serif';
+  g.fillText(`${d.iljin} · 찻잔 온도 ${d.heat}°`, 64, IMG_H + 118);
+  g.fillStyle = '#F6E3B4'; g.font = '700 30px NoteSansKR, sans-serif';
+  g.fillText(d.cupName, 64, IMG_H + 172);
+
+  let cy = IMG_H + 240;
+  g.fillStyle = '#ECE8DF'; g.font = '700 38px NoteSerifKR, serif';
+  cy = wrapText(g, d.line, 64, cy, W - 128, 54) + 54;
+  g.fillStyle = '#C9C6BF'; g.font = '400 30px NoteSansKR, sans-serif';
+  cy = wrapText(g, `“${d.card.line}”`, 64, cy + 10, W - 128, 44) + 44;
+  g.fillStyle = 'rgba(236,232,223,.45)'; g.font = '400 24px NoteSansKR, sans-serif';
+  g.fillText(`행운의 시간 ${d.luckyTime} · 행운의 자리 ${d.luckyPlace}`, 64, H - 130);
+  g.fillStyle = 'rgba(217,179,108,.16)'; g.fillRect(64, H - 106, W - 128, 1);
+  drawBrand(g, W, H, '매일 밤 00:17 · sajugak');
+  downloadCanvas(cv, `사주각_오늘의문패_${d.date}.png`);
+  toast('오늘의 1컷을 저장했어요.');
+}
+
+async function savePairImage(pair) {
+  await document.fonts.ready;
+  const W = 1080, H = 1350, IMG_H = 620;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#07090F'; g.fillRect(0, 0, W, H);
+  try {
+    const img = await loadImage('assets/img/toon/47_two_cups.webp');
+    drawCover(g, img, 0, 0, W, IMG_H, '50% 46%');
+  } catch {}
+  const grd = g.createLinearGradient(0, IMG_H - 240, 0, IMG_H + 30);
+  grd.addColorStop(0, 'rgba(7,9,15,0)'); grd.addColorStop(1, '#07090F');
+  g.fillStyle = grd; g.fillRect(0, IMG_H - 240, W, 270);
+
+  g.fillStyle = '#D9B36C'; g.font = '700 26px NoteSansKR, sans-serif';
+  g.fillText('두 잔의 차 · 궁합 특별편', 64, IMG_H + 74);
+  g.fillStyle = '#ECE8DF'; g.font = '700 52px NoteSerifKR, serif';
+  g.fillText(pair.title, 64, IMG_H + 140);
+  g.fillStyle = '#F6E3B4'; g.font = '700 92px NoteSerifKR, serif';
+  g.fillText(`${pair.score}`, 64, IMG_H + 246);
+  const scoreW = g.measureText(`${pair.score}`).width;
+  g.fillStyle = 'rgba(236,232,223,.6)'; g.font = '400 26px NoteSansKR, sans-serif';
+  g.fillText('/ 100', 64 + scoreW + 14, IMG_H + 244);
+  g.fillStyle = '#ECE8DF'; g.font = '700 32px NoteSansKR, sans-serif';
+  g.fillText(pair.grade, 64, IMG_H + 300);
+
+  let cy = IMG_H + 348;
+  g.fillStyle = '#C9C6BF'; g.font = '400 26px NoteSansKR, sans-serif';
+  for (const line of pair.lines.slice(0, 2)) {
+    cy = wrapText(g, line, 64, cy, W - 128, 42) + 42;
+  }
+  cy += 6;
+  g.fillStyle = '#E8C98A'; g.font = '700 23px NoteSansKR, sans-serif';
+  g.fillText('부딪히는 지점', 64, cy); cy += 34;
+  g.fillStyle = 'rgba(236,232,223,.66)'; g.font = '400 23px NoteSansKR, sans-serif';
+  cy = wrapText(g, pair.fights, 64, cy, W - 128, 34) + 34;
+  g.fillStyle = 'rgba(217,179,108,.16)'; g.fillRect(64, H - 106, W - 128, 1);
+  drawBrand(g, W, H, '궁합은 점수가 아니라 역할 · sajugak');
+  downloadCanvas(cv, `사주각_궁합_${pair.title.replace(/\s/g, '')}.png`);
+  toast('궁합 카드를 저장했어요.');
+}
+
+function downloadCanvas(cv, filename) {
+  const a = document.createElement('a');
+  a.href = cv.toDataURL('image/png');
+  a.download = filename;
+  a.click();
+}
+
 function toonCardHtml(card) {
   const c = state.chart, deep = state.deep;
+  if (card.type === 'welcome') {
+    return `<div class="info-card welcome">
+      <div class="ic-head"><span>四柱閣 · 八字符</span><b>오늘의 차에 뜬 여덟 글자</b></div>
+      <div class="welcome-grid">
+        <div><span>원국</span><b>${escapeHtml(card.pillarTxt)}</b></div>
+        <div><span>일간</span><b>${c.dayGan} · ${escapeHtml(card.stem.short)}</b></div>
+        <div><span>일지</span><b>${c.dayZhi} · ${escapeHtml(card.animal)}</b></div>
+        <div><span>오행</span><b>${['목', '화', '토', '금', '수'].map(k => `${k}${card.count[k]}`).join(' · ')}</b></div>
+      </div>
+    </div>`;
+  }
+  if (card.type === 'truth') {
+    return `<div class="info-card truth">
+      <div class="ic-head"><span>MASTER</span><b>도사의 고백</b></div>
+      <p class="truth-line">“나는 가게를 지킨 게 아니라, 문을 닫은 거야.”</p>
+      <div class="diag-grid">
+        <div><span>지금 대운</span><b>${escapeHtml(card.cur.gz)} ${escapeHtml(card.cur.sipsung)}</b></div>
+        <div><span>${escapeHtml(card.strengthLabel)}</span><b>${escapeHtml(card.dominant)} 기운</b></div>
+      </div>
+      <p class="truth-note">네 사주가 무서울 때가 와도, 문을 닫지는 마.</p>
+    </div>`;
+  }
   if (card.type === 'diagnosis') {
     const items = [
       ['일간', `${c.dayGan}(${c.pillars[2].ganKor}) · ${c.pillars[2].ganEl}`],
@@ -709,10 +1220,11 @@ function notebookHtml(st) {
 }
 
 function epNavHtml(st) {
-  const shortNo = (ep) => ep.no === 'PROLOGUE' ? 'P' : ep.no.replace(/[^0-9]/g, '') || '+';
-  const label = (ep) => ep.no === 'PROLOGUE' ? '프롤로그' : (ep.label.replace(/^\d화\s*/, '') || ep.no);
+  const shortNo = (ep) => ep.no === 'PROLOGUE' ? '序' : ep.id === 'ep6' ? '終' : (ep.no.replace(/[^0-9]/g, '') || '+');
+  const label = (ep) => ep.no === 'PROLOGUE' ? '00:17' : (ep.label.replace(/^\d잔\s*/, '').replace(/^마지막 잔$/, '마지막') || ep.no);
   return `<div class="ep-nav-track">
     ${st.episodes.map(ep => `<a class="ep-chip" href="#${ep.id}" data-ep="${ep.id}"><b>${shortNo(ep)}</b><span>${escapeHtml(label(ep))}</span></a>`).join('')}
+    <a class="ep-chip ep-chip-lock" href="#pair-teaser" data-ep="pair-teaser"><b>合</b><span>두 잔</span></a>
     <a class="ep-chip ep-chip-lock" href="#ep-special" data-ep="ep-special"><b>+</b><span>특별편</span></a>
   </div>
   <div class="ep-progress"><i id="ep-progress-bar"></i></div>`;
@@ -722,7 +1234,7 @@ function bindEpisodeNav(st) {
   const nav = $('#ep-nav');
   if (!nav) return;
   const chips = [...nav.querySelectorAll('.ep-chip')];
-  const eps = [...document.querySelectorAll('#webtoon-block .episode')];
+  const eps = [...document.querySelectorAll('#webtoon-block .episode, #pair-teaser')];
   if (window.__epObserver) window.__epObserver.disconnect();
   const io = new IntersectionObserver((entries) => {
     entries.forEach(e => {
@@ -850,12 +1362,13 @@ function scrollToTheme() {
 /* ---------------- sticky cta ---------------- */
 function setupSticky() {
   const el = $('#sticky-cta');
-  const hook = $('#ep6');
+  const hook = $('#ep-special');
   const onScroll = () => {
     if (!state.report || state.unlocked) { el.classList.remove('show'); return; }
-    const y = window.scrollY;
-    const top = hook ? hook.getBoundingClientRect().top : 0;
-    el.classList.toggle('show', y > 700 && top < window.innerHeight * .95);
+    if (!hook) { el.classList.remove('show'); return; }
+    const r = hook.getBoundingClientRect();
+    // 잠금 섹션 안으로 들어왔을 때만 띄운다 — 본편 컷을 가리지 않도록
+    el.classList.toggle('show', r.top < 80 && r.bottom > window.innerHeight * .55);
   };
   window.removeEventListener('scroll', window.__sticky);
   window.__sticky = onScroll;
@@ -931,7 +1444,8 @@ function checkUrlShare() {
   const h = location.hash;
   if (!h.startsWith('#s=')) return;
   try {
-    const obj = JSON.parse(decodeURIComponent(escape(atob(h.slice(3)))));
+    const raw = h.slice(3).split('&')[0];
+    const obj = JSON.parse(decodeURIComponent(escape(atob(raw))));
     $('#birth-date').value = `${obj.y}-${String(obj.m).padStart(2, '0')}-${String(obj.d).padStart(2, '0')}`;
     $('#birth-time').value = `${String(obj.h).padStart(2, '0')}:${String(obj.mi).padStart(2, '0')}`;
     $('#name').value = obj.n || '';
