@@ -7,13 +7,14 @@ import { STEMS, BRANCHES, OHAENG, EL_COLOR, SINSAL, SIPSUNG } from './saju-data.
 import { aiAvailable, aiExplain } from './aiClient.js';
 import { scoreSaju } from './saju-score.js';
 import { buildWebtoon } from './saju-webtoon.js';
+import { buildDeep } from './saju-deep.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const state = {
   input: null, chart: null, report: null, unlocked: false,
-  theme: 'life', secondGender: 'M', compat: null, score: null
+  theme: 'life', secondGender: 'M', compat: null, score: null, deep: null
 };
 
 /* ---------------- form ---------------- */
@@ -190,9 +191,16 @@ function render() {
   /* 사주 점수표 */
   const score = scoreSaju(c);
   state.score = score;
+  const deep = buildDeep(c, r, score);
+  state.deep = deep;
   $('#score-block').innerHTML = scoreHtml(score);
 
-  /* 4컷 웹툰 */
+  /* 요약 + 목차 */
+  $('#summary-block').innerHTML = summaryHtml(deep.summary);
+  $('#report-nav').innerHTML = NAV_ITEMS.map(([id, label]) =>
+    `<a href="${id}" data-nav="${id}">${label}</a>`).join('');
+
+  /* 6컷 웹툰 */
   $('#webtoon-block').innerHTML = webtoonHtml(buildWebtoon(c, r, score));
 
   /* chart */
@@ -261,14 +269,50 @@ function render() {
     : '<span class="chip-s">특이 신살 없음 — 담백한 원국</span>';
   $('#sinsal-list').innerHTML = unique.map(s => `<div><b>${s.name}</b> — ${SINSAL[s.name]?.desc || ''}</div>`).join('');
 
-  /* AI 무료 */
-  $('#ai-personality').innerHTML = r.free.personality.map(b => `
-    <div class="ai-block"><h4>${escapeHtml(b.h)}</h4>${b.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}</div>`).join('');
+  /* AI 무료 → 심층 리포트 */
+  $('#deep-personality').innerHTML = deepCard({
+    title: '타고난 기질 & 팩폭 심층',
+    note: `${deep.personality.blocks.length}개 장면 · 근거 ${r.brief.dominant} ${c.sipsungCount[r.brief.dominant] || 0}개`,
+    lead: deep.personality.lead,
+    callout: deep.personality.callout,
+    blocks: deep.personality.blocks
+  });
 
-  $('#love-card').innerHTML = cardHtml('연애', r.free.love.body, `<p style="font-size:12.5px;color:var(--muted-2);margin-top:10px">잘 맞는 사람: ${escapeHtml(r.free.love.match)}</p>`);
-  $('#money-card').innerHTML = cardHtml('재물', r.free.money.body, `<div style="margin-top:10px"><span class="grade">${escapeHtml(r.free.money.grade)}</span></div>`);
-  $('#work-card').innerHTML = cardHtml('직장·커리어', r.free.work.body, `<div class="kw-row">${r.free.work.jobs.map(j => `<span class="kw">${escapeHtml(j)}</span>`).join('')}</div>`);
-  $('#health-card').innerHTML = cardHtml('건강', r.free.health.body, '');
+  $('#deep-love').innerHTML = deepCard({
+    title: '연애 & 결혼 심층',
+    note: `일지 ${c.dayZhi} · 배우자성 ${c.meta.gender === 'M' ? (c.sipsungCount['정재'] || 0) + (c.sipsungCount['편재'] || 0) : (c.sipsungCount['정관'] || 0) + (c.sipsungCount['편관'] || 0)}개`,
+    lead: deep.love.lead,
+    callout: deep.love.callout,
+    blocks: deep.love.blocks,
+    extra: spouseHtml(deep.love.spouse)
+  });
+
+  $('#deep-money').innerHTML = deepCard({
+    title: '재물 & 투자 심층',
+    note: `재물 그릇 ${escapeHtml(r.brief.moneyGrade)} · ${r.brief.moneyScore}점`,
+    lead: deep.money.lead,
+    callout: deep.money.callout,
+    blocks: deep.money.blocks,
+    extra: moneyFitHtml(deep.money.fit)
+  });
+
+  $('#deep-work').innerHTML = deepCard({
+    title: '직장 & 커리어 심층',
+    note: `관성 ${(c.sipsungCount['정관'] || 0) + (c.sipsungCount['편관'] || 0)}개 · 천직 TOP5`,
+    lead: deep.work.lead,
+    callout: deep.work.callout,
+    blocks: deep.work.blocks
+  });
+
+  $('#deep-health').innerHTML = deepCard({
+    title: '건강 & 멘탈 케어',
+    note: `${deep.strongEl} 과다 · ${deep.weakEl} 부족`,
+    lead: deep.health.lead,
+    callout: deep.health.callout,
+    blocks: deep.health.blocks
+  });
+
+  $('#luck-block').innerHTML = luckHtml(deep.luck);
 
   $('#years').innerHTML = [r.free.seun2026, r.free.seun2027].map((y, i) => `
     <div class="ai-block" style="${i ? 'margin-top:18px;padding-top:18px;border-top:1px dashed rgba(255,255,255,.08)' : ''}">
@@ -288,16 +332,37 @@ function render() {
   $('#daeun-now').textContent = r.free.daeunNow.title + ' — ' + r.free.daeunNow.body;
 
   /* paid */
-  $('#month-grid').innerHTML = r.paid.months.map(m => `
-    <div class="m"><div class="mm">${m.month}월</div>
+  $('#month-grid').innerHTML = deep.months.map(m => `
+    <div class="m ${m.band === '최고의 달' ? 'm-hi' : m.band === '조심할 달' ? 'm-lo' : ''}">
+      <div class="mm">${m.month}월</div>
       <div class="sc ${m.score >= 75 ? 'hi' : m.score >= 62 ? 'mid' : 'lo'}">${m.score}</div>
       <div class="kk">${escapeHtml(m.keyword)}</div></div>`).join('');
-  $('#month-detail').innerHTML = r.paid.months.map(m => `
+  $('#month-detail').innerHTML = deep.months.map(m => `
     <div class="md">
-      <div class="top"><span class="num">${m.month}월</span><span class="ttl">${escapeHtml(m.title)}</span><span class="score">${m.score}점</span></div>
-      <p>${escapeHtml(m.body)}</p>
-      <div class="todo"><span>✓ ${escapeHtml(m.todo[0])}</span><span class="av">⚠ ${escapeHtml(m.avoid[0])}</span></div>
+      <div class="top"><span class="num">${m.month}월</span><span class="ttl">${escapeHtml(m.title)}</span><span class="band b-${m.score >= 75 ? 'hi' : m.score >= 62 ? 'mid' : 'lo'}">${escapeHtml(m.band)}</span><span class="score">${m.score}점</span></div>
+      <p class="md-gz">${m.gz} · ${m.sipsung} 기운</p>
+      <div class="md-lines">
+        <p><b>총운</b> ${escapeHtml(m.total)}</p>
+        <p><b>재물</b> ${escapeHtml(m.money)}</p>
+        <p><b>직장·일</b> ${escapeHtml(m.work)}</p>
+        <p><b>연애</b> ${escapeHtml(m.love)}</p>
+      </div>
+      <div class="md-tips">
+        <p class="md-tip"><b>실행</b> ${escapeHtml(m.tip)}</p>
+        <p class="md-tip av"><b>주의</b> ${escapeHtml(m.warn)}</p>
+      </div>
     </div>`).join('');
+
+  $('#years5').innerHTML = `
+    <div class="y5-head"><span>연도</span><span>간지·기운</span><span>테마</span><span>점수</span></div>
+    ${deep.years.map(y => `
+      <div class="y5-row">
+        <span class="y5-y">${y.year}</span>
+        <span class="y5-gz">${y.gz}<i>${y.sipsung}</i></span>
+        <span class="y5-t">${escapeHtml(y.theme)}<em>${escapeHtml(y.line)}</em></span>
+        <span class="y5-s"><i style="width:${y.score}%"></i><b>${y.score}</b></span>
+      </div>`).join('')}
+    <p class="score-foot">연운은 그 해의 간지가 일간과 맺는 십성, 일지와의 합충을 반영한 재미용 점수입니다.</p>`;
 
   $('#highlights').innerHTML = `
     <h5 style="margin:0 0 8px;color:var(--gold-2);font-size:14px">💰 재물이 움직이는 달</h5>
@@ -307,9 +372,17 @@ function render() {
     <h5 style="margin:16px 0 8px;color:var(--gold-2);font-size:14px">⚠ 주의할 달</h5>
     ${r.paid.cautionMonths.map(x => `<p style="font-size:13.5px;color:var(--muted)">${escapeHtml(x.text)}</p>`).join('')}`;
 
-  $('#daeun-detail').innerHTML = r.paid.daeunList.map(d => `
-    <div class="md"><div class="top"><span class="num">${escapeHtml(d.title)}</span><span class="score">${d.keyword}</span></div>
-    <p>${escapeHtml(d.body)}</p></div>`).join('') + `
+  $('#daeun-detail').innerHTML = wealthSvg(deep) + deep.daeun.map((d, i) => `
+    <details class="acc" ${i === 0 ? 'open' : ''}>
+      <summary><span class="acc-t">${escapeHtml(d.title)}${d.now ? ' <b class="now-tag">지금</b>' : ''}</span><span class="acc-sub">${escapeHtml(d.theme)} · 재산지수 ${d.wealth}</span></summary>
+      <div class="acc-body">
+        <p><b>기회</b> ${escapeHtml(d.chance)}</p>
+        <p><b>리스크</b> ${escapeHtml(d.risk)}</p>
+        <p><b>재물</b> ${escapeHtml(d.money)}</p>
+        <p><b>인연</b> ${escapeHtml(d.love)}</p>
+        <p class="tip-line"><b>조언</b> ${escapeHtml(d.advice)}</p>
+      </div>
+    </details>`).join('') + `
     <div class="md"><div class="top"><span class="num">평생 요약</span></div>
       <p>재물 — ${escapeHtml(r.paid.lifetime.money)}</p>
       <p>인연 — ${escapeHtml(r.paid.lifetime.love)}</p>
@@ -326,7 +399,7 @@ function render() {
       el.className = 'ai-block';
       el.innerHTML = `<h4>AI 라이브 해설</h4>${t.split(/\n+/).filter(Boolean).map(x => `<p>${escapeHtml(x)}</p>`).join('')}
         <p style="font-size:11.5px;color:var(--muted-2);margin-top:8px">LLM이 계산된 원국을 바탕으로 작성했습니다.</p>`;
-      $('#ai-personality').appendChild(el);
+      $('#deep-personality').insertAdjacentHTML('beforeend', `<div class="acc-list" style="margin-top:4px">${el.innerHTML}</div>`);
     });
   }
 }
@@ -379,10 +452,120 @@ function scoreHtml(s) {
   <p class="score-foot">점수는 원국 오행 균형 · 신강약 · 용신 · 2027 정미년 합충으로 계산한 재미용 지표예요. 같은 생년월일시면 항상 같은 점수가 나옵니다.</p>`;
 }
 
-/* ---------------- 4컷 웹툰 ---------------- */
+/* ---------------- 심층 리포트 ---------------- */
+const NAV_ITEMS = [
+  ['#summary-block', '요약'], ['#chart-block', '원국'], ['#webtoon-block', '6컷 웹툰'],
+  ['#deep-personality', '기질'], ['#deep-love', '연애'], ['#deep-money', '재물'],
+  ['#deep-work', '직업'], ['#deep-health', '건강'], ['#luck-block', '개운'],
+  ['#year-block', '2027'], ['#daeun-block', '대운'], ['#paid-months', '월별']
+];
+
+function summaryHtml(s) {
+  return `
+  <div class="block-head"><h3>한눈에 보는 내 사주</h3><span class="note">3줄 요약 · 핵심 지표</span></div>
+  <div class="sum-lines">
+    ${s.lines.map((l, i) => `<p><b>${String(i + 1).padStart(2, '0')}</b><span>${escapeHtml(l)}</span></p>`).join('')}
+  </div>
+  <div class="metrics">${s.metrics.map(m => `<div><span>${escapeHtml(m.k)}</span><b>${escapeHtml(m.v)}</b></div>`).join('')}</div>
+  <div class="chips" style="margin-top:12px">${s.keywords.map(k => `<span class="chip-s">#${escapeHtml(k)}</span>`).join('')}</div>`;
+}
+
+function calloutHtml(c) {
+  return `<div class="callout"><span class="co-label">${escapeHtml(c.t)}</span><p>${escapeHtml(c.b)}</p></div>`;
+}
+
+function deepCard(o) {
+  return `<div class="block-head"><h3>${escapeHtml(o.title)}</h3><span class="note">${escapeHtml(o.note || '')}</span></div>
+  ${o.lead ? `<p class="deep-lead">${escapeHtml(o.lead)}</p>` : ''}
+  ${o.callout ? calloutHtml(o.callout) : ''}
+  <div class="acc-list">${(o.blocks || []).map(accHtml).join('')}</div>
+  ${o.extra || ''}`;
+}
+
+function accHtml(b, i) {
+  return `<details class="acc" ${i === 0 ? 'open' : ''}>
+    <summary><span class="acc-t">${escapeHtml(b.t)}</span><span class="acc-sub">${escapeHtml(b.sub || '')}</span></summary>
+    <div class="acc-body">
+      ${(b.paras || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+      ${b.jobs ? jobList(b.jobs) : ''}
+      ${b.routine ? routineHtml(b.routine) : ''}
+      ${b.tip ? `<p class="tip-line"><span class="tip-arw">➜</span> ${escapeHtml(b.tip)}</p>` : ''}
+    </div>
+  </details>`;
+}
+
+function jobList(jobs) {
+  return `<ol class="job-list">${jobs.map((j, i) => `
+    <li><span class="rank">${i + 1}</span><div><b>${escapeHtml(j.n)}</b><em>${escapeHtml(j.w)}</em></div></li>`).join('')}</ol>`;
+}
+
+function routineHtml(list) {
+  return `<div class="routine">${list.map(r => `
+    <div class="rt"><span>${escapeHtml(r.t)}</span><p>${escapeHtml(r.d)}</p></div>`).join('')}</div>`;
+}
+
+function moneyFitHtml(fit) {
+  return `<p class="sub-label">수입원 적합도 — 나에게 맞는 돈 버는 방식</p>
+  <div class="fit-list">${fit.map(f => `
+    <div class="fit-row">
+      <span class="fit-k">${escapeHtml(f.k)}<em>${escapeHtml(f.d)}</em></span>
+      <span class="fit-bar"><i style="width:${f.v}%"></i></span>
+      <b>${f.v}</b>
+    </div>`).join('')}</div>`;
+}
+
+function spouseHtml(sp) {
+  return `<div class="spouse-card">
+    <h4>운명의 짝 — 이 사람을 만나면 알아볼 겁니다</h4>
+    <div class="spouse-row"><span>외형·분위기</span><p>${escapeHtml(sp.look)}</p></div>
+    <div class="spouse-row"><span>직업·생활</span><p>${escapeHtml(sp.job)}</p></div>
+    <div class="spouse-row"><span>인연의 결</span><p>${escapeHtml(sp.from)}</p></div>
+  </div>`;
+}
+
+function luckHtml(l) {
+  return `
+  <div class="block-head"><h3>개운 처방전 — 나만의 개운법</h3><span class="note">${escapeHtml(l.element)} 보강</span></div>
+  <p class="deep-lead">${escapeHtml(l.lead)}</p>
+  <div class="luck-grid">
+    ${l.items.map(it => `
+      <div class="luck-card">
+        <div class="lk-top"><span class="lk-ico">${it.icon}</span><span class="lk-lab">${escapeHtml(it.label)}</span></div>
+        <div class="lk-val"${it.hex ? ` style="--sw:${it.hex}"` : ''}>${it.hex ? '<i class="sw"></i>' : ''}${escapeHtml(it.value)}</div>
+        <p>${escapeHtml(it.note)}</p>
+      </div>`).join('')}
+  </div>`;
+}
+
+function wealthSvg(deep) {
+  const ds = deep.daeun;
+  const W = 340, H = 146, x0 = 26, x1 = 314, y0 = 112, y1 = 34;
+  const pts = ds.map((d, i) => {
+    const x = x0 + (i * (x1 - x0)) / Math.max(1, ds.length - 1);
+    const y = y0 - ((d.wealth - 15) / 85) * (y0 - y1);
+    return { x, y, d };
+  });
+  const line = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const area = `${x0},${y0} ${line} ${x1},${y0}`;
+  return `<div class="wealth">
+    <div class="wealth-head"><span>재산 그래프</span><b>가장 좋은 구간: ${escapeHtml(deep.wealthPeak.age)} (${escapeHtml(deep.wealthPeak.label)})</b></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="대운별 재산 지수 그래프">
+      <defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9B36C" stop-opacity=".45"/><stop offset="1" stop-color="#D9B36C" stop-opacity="0"/></linearGradient></defs>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="rgba(255,255,255,.12)"/>
+      <polygon points="${area}" fill="url(#wgrad)"/>
+      <polyline points="${line}" fill="none" stroke="#D9B36C" stroke-width="2" stroke-linejoin="round"/>
+      ${pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="${p.d.now ? '#F3E2B8' : '#8E7434'}"/>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" font-size="8" fill="#C9C6BF">${p.d.wealth}</text>
+        <text x="${p.x.toFixed(1)}" y="140" text-anchor="middle" font-size="8" fill="#6F7284">${p.d.startAge}세</text>`).join('')}
+    </svg>
+    <p class="score-foot">재산 지수는 대운의 십성과 원국 재성·식상의 조화를 반영한 상대 지표입니다. 절대 금액이 아니라 “언제 힘이 실리는가”를 보는 용도예요.</p>
+  </div>`;
+}
+
+/* ---------------- 6컷 웹툰 ---------------- */
 function webtoonHtml(w) {
   return `
-  <div class="block-head"><h3>내 사주 4컷 웹툰</h3><span class="note">${escapeHtml(w.tagline)}</span></div>
+  <div class="block-head"><h3>내 사주 6컷 웹툰</h3><span class="note">${escapeHtml(w.tagline)}</span></div>
   <div class="toon">
     ${w.cuts.map(c => `
     <article class="cut" data-cut="${c.no}">
@@ -426,7 +609,7 @@ function drawRadar(count) {
 }
 
 function scrollToTheme() {
-  const map = { life: 0, year: '#year-block', love: '#love-card', money: '#money-card' };
+  const map = { life: 0, year: '#year-block', love: '#deep-love', money: '#deep-money' };
   const target = map[state.theme];
   if (typeof target === 'string') $(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   else window.scrollTo({ top: 0, behavior: 'smooth' });

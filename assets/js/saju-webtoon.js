@@ -6,7 +6,8 @@
  */
 import { ILJU, STEMS, BRANCHES, SIPSUNG } from './saju-data.js';
 import { GAN_KOR, ZHI_KOR, GAN_EL, seededRandom, hashStr } from './saju-engine.js';
-import { SIPSUNG_FLOW, DAEUN_FLOW } from './saju-text.js';
+import { SIPSUNG_FLOW, DAEUN_FLOW, josa } from './saju-text.js';
+import { ILGAN_DEEP, BRANCH_DEEP } from './saju-deep-data.js';
 
 /* ---------------- 팔레트 ---------------- */
 const TONE = {
@@ -164,6 +165,35 @@ ${bust(300, 130, 32, t, { animal })}
 <g font-family="'NoteSerifKR',serif" fill="${t.a}" fill-opacity=".5"><text x="112" y="74" text-anchor="middle" font-size="34">?</text><text x="330" y="86" text-anchor="middle" font-size="22">…</text></g>`);
 }
 
+/** 3컷 — 사랑: 마주 본 두 사람과 엇갈린 시선 */
+function artLove(t, uid, animal) {
+  const hearts = [[200, 96, 7], [186, 118, 4.4], [214, 122, 3.6], [168, 150, 3]];
+  return frame(uid, t, `${scenery(t.a === '#E8735F' ? '화' : '목', uid)}
+<g opacity=".9">
+<ellipse cx="140" cy="196" rx="58" ry="10" fill="#000" opacity=".45"/>
+<ellipse cx="264" cy="198" rx="58" ry="10" fill="#000" opacity=".45"/>
+</g>
+${bust(140, 132, 31, t, { animal, face: false })}
+${bust(266, 132, 31, t, { animal, face: false })}
+<g stroke="${t.a2}" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 6" fill="none"><path d="M172 150 C186 132 216 130 232 148"/></g>
+<g fill="${t.a2}" fill-opacity=".62">${hearts.map(([x, y, r]) => `<path d="M${x} ${y + r * .35} C${x - r} ${y - r * .4} ${x - r * .45} ${y - r} ${x} ${y - r * .35} C${x + r * .45} ${y - r} ${x + r} ${y - r * .4} ${x} ${y + r * .35} Z"/>`).join('')}</g>
+${sparkles(t, [[110, 88, 4], [300, 78, 5]])}`);
+}
+
+/** 4컷 — 돈과 커리어: 쌓인 동전과 우상향 흐름 */
+function artMoney(t, uid) {
+  const coins = [[120, 218], [140, 218], [130, 202], [176, 218], [196, 218], [186, 202], [166, 186]];
+  const bars = [[300, 214, 22], [322, 190, 46], [344, 160, 76], [366, 128, 108]];
+  return frame(uid, t, `${scenery('토', uid)}
+<g opacity=".95">${coins.map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="11" ry="4.4" fill="${t.a}" fill-opacity=".55" stroke="${t.a2}" stroke-opacity=".6"/><rect x="${x - 11}" y="${y - 5}" width="22" height="5" fill="${t.a}" fill-opacity=".35"/>`).join('')}</g>
+<g stroke="${t.a2}" stroke-opacity=".5"><path d="M284 226 L400 226"/></g>
+<g>${bars.map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="${228 - y}" rx="3" fill="${t.a}" fill-opacity=".${y < 140 ? '7' : '4'}" stroke="${t.a2}" stroke-opacity=".35"/>`).join('')}</g>
+<path d="M292 200 L320 176 L346 150 L392 108" fill="none" stroke="${t.a2}" stroke-opacity=".8" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M392 108 l-11 1.5 l6 -10 z" fill="${t.a2}" fill-opacity=".9"/>
+${bust(66, 128, 24, t, { animal: '용', face: false })}
+${sparkles(t, [[252, 92, 4], [300, 66, 3.2]])}`);
+}
+
 function artChapter(t, uid, gz) {
   return frame(uid, t, `${scenery(GAN_EL[gz[0]], uid)}
 <path d="M170 252 L191 146 L209 146 L230 252 Z" fill="#0A0E17" stroke="${t.a}" stroke-opacity=".22"/>
@@ -254,6 +284,51 @@ const SEUN_SAY = {
   정인: '도와줄 사람에게 먼저 말 걸자.'
 };
 
+/* 3~4컷 대사 풀 — 티키타카 */
+const LOVE_SAY = {
+  비견: '나 좋아하면 먼저 말해. 나는 기다리는 건 못 해.',
+  겁재: '네가 누구를 더 좋아하는지, 나는 알아.',
+  식신: '같이 밥 먹는 사람이 결국 오래 가더라.',
+  상관: '재미없는 사람이랑은 한 시간도 못 있어.',
+  편재: '연애도 타이밍이야. 지금이야.',
+  정재: '약속은 지키는 사람이 좋아. 그게 다야.',
+  편관: '나를 흔드는 사람보다, 나를 버텨주는 사람.',
+  정관: '소개해줘. 진지한 거.',
+  편인: '말 안 해도 알겠지, 하는 사람이 좋아.',
+  정인: '다정한데, 나만 챙겨주는 사람.'
+};
+const PARTNER_SAY = {
+  목: '그 사람은 왜 항상 괜찮대?',
+  화: '너 요즘 좀 식은 것 같아.',
+  토: '말을 안 하면 나는 모르겠어.',
+  금: '그건 좀 아니지 않아?',
+  수: '연락이 없으면 나는 다 상상해.'
+};
+const MONEY_SAY = {
+  비견: '내 이름으로 한번 해볼 때가 왔어.',
+  겁재: '이번 판은 내가 가져간다.',
+  식신: '잘하는 걸로 먹고살면 되잖아.',
+  상관: '내 재주에 값을 매겨야 해.',
+  편재: '기회가 왔어. 작게라도 걸어보자.',
+  정재: '한 달에 얼마씩, 그게 답이야.',
+  편관: '버티면 남는다. 이번만 버티자.',
+  정관: '자리부터 잡자. 돈은 따라와.',
+  편인: '이 기술 하나면 돼. 하나만 제대로.',
+  정인: '자격증이 돈이 되는 구조를 만들자.'
+};
+const MONEY_TIP = {
+  비견: '대신 보증은 절대 서지 마. 그거 하나로 10년이 날아가.',
+  겁재: '비상금을 먼저 떼어둬. 이기는 판에도 통장이 비면 진 거야.',
+  식신: '잘하는 일을 기록으로 남겨. 안 보여주면 값을 못 받아.',
+  상관: '재주에 값을 매겨. 싸게 하면 싸게 취급받아.',
+  편재: '수입원마다 손익을 따로 적어. 안 적으면 반드시 새.',
+  정재: '자동이체 하나만 늘려도 1년이 달라져.',
+  편관: '레버리지는 30%까지만. 넘기면 한 번에 잃어.',
+  정관: '자리와 평판이 먼저야. 돈은 그다음에 와.',
+  편인: '기술 하나를 상품으로 만들어. 그게 진짜 돈이야.',
+  정인: '배운 것 하나를 이번 달에 팔아봐. 준비만 하면 안 붙어.'
+};
+
 const ABSENT_TEXT = {
   재성: '재성(정재·편재)이 비어 있어 돈을 쫓기보다 하던 일에 몰입하는 구조예요.',
   관성: '관성(정관·편관)이 비어 있어 정해진 틀보다 내 방식이 편한 사주예요.',
@@ -282,6 +357,7 @@ export function buildWebtoon(chart, report, score) {
   const rng = seededRandom(hashStr(`${chart.ilju}${chart.meta.solar}${chart.meta.solarTime}toon`));
   const stem = STEMS.find(s => s.kor === GAN_KOR[chart.dayGan]);
   const branch = BRANCHES.find(b => b.han === chart.dayZhi);
+  const branchDeep = BRANCH_DEEP[chart.dayZhi] || BRANCH_DEEP['子'];
   const ilju = ILJU[chart.ilju] || { line: '', shadow: '', love: '' };
   const el = GAN_EL[chart.dayGan];
   const t = TONE[el];
@@ -312,6 +388,15 @@ export function buildWebtoon(chart, report, score) {
 
   const absentGroup = Object.keys(GROUPS).find(g => GROUPS[g].every(k => !sc[k]));
 
+  // 배우자성 오행 → 상대 대사
+  const GEUK_EL = { 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' };
+  const partnerEl = meta.gender === 'M' ? GEUK_EL[el] : Object.keys(GEUK_EL).find(k => GEUK_EL[k] === el) || '목';
+  const jae = (sc['정재'] || 0) + (sc['편재'] || 0);
+  const gwan = (sc['정관'] || 0) + (sc['편관'] || 0);
+  const spouseCnt = meta.gender === 'M' ? jae : gwan;
+  const deepStem = ILGAN_DEEP[chart.dayGan] || null;
+  const loveStar = [...new Set(chart.sinsal.map(s => s.name))].filter(n => n === '도화' || n === '홍염');
+
   const cuts = [];
 
   /* 1컷 — 태어난 날의 풍경 */
@@ -323,11 +408,14 @@ export function buildWebtoon(chart, report, score) {
     narr: [
       `${SEASON[chart.pillars[1].zhi]}의 ${meta.city}. 그날 태어난 아이의 중심엔 ${chart.dayGan}(${GAN_KOR[chart.dayGan]}) — ${stem.image}, 발밑엔 ${branch.animal}(${chart.dayZhi})의 자리, ${BRANCH_SCENE[chart.dayZhi]}.`,
       `중심 기운은 ${el} — ${EL_LINE[el]}. ${branch.traits}.`,
-      ilju.line
+      `${ilju.line} ${deepStem ? deepStem.outer.split('.')[0] + '.' : ''}`
     ].filter(Boolean),
-    bubbles: [{ kind: 'say', who: '나', text: STEM_LINE[chart.dayGan] }],
+    bubbles: [
+      { kind: 'say', who: '나', text: STEM_LINE[chart.dayGan] },
+      { kind: 'say', who: '도사', text: `${branch.animal}의 날에 ${josa(stem.short, '을를')} 받았어. "${branchDeep.charm.split('.')[0]}" — 첫 장면부터 이 말이지.` }
+    ],
     art: artScene(chart, t, 'c1'),
-    foot: `#${stem.short} · #${branch.animal}의 날`
+    foot: `#${stem.short} · #${branch.animal}의 날 · #${el}`
   });
 
   /* 2컷 — 아무도 모르는 속마음 */
@@ -341,47 +429,93 @@ export function buildWebtoon(chart, report, score) {
       isStrong
         ? `중심이 강한 편(${strength}%)이라 남이 흔들려도 버티지만, 그 단단함이 고집으로 보일 때가 있어요.`
         : `기운이 여린 편(${strength}%)이라 좋은 사람 옆에서 크게 자라는 대신, 나쁜 환경에서 빨리 지쳐요.`,
-      absentGroup ? ABSENT_TEXT[absentGroup] : `${ilju.shadow}`
+      (absentGroup ? ABSENT_TEXT[absentGroup] : `${ilju.shadow}`) + (deepStem ? ` ${deepStem.inner.split('.')[0]}.` : '')
     ],
     bubbles: [
       { kind: 'say', who: '나', text: MASK[dominant].out },
-      { kind: 'think', who: '속마음', text: MASK[dominant].in }
+      { kind: 'think', who: '속마음', text: MASK[dominant].in },
+      { kind: 'say', who: '도사', text: deepStem ? deepStem.stress.split('.')[0] + '. 바로 그 순간이 급소야.' : '그 표정, 다 보여.' }
     ],
     art: artShadow(t, 'c2', branch.animal),
     foot: `#${dominant} ${sc[dominant] || 0}개 · #${isStrong ? '신강' : '신약'}`
   });
 
-  /* 3컷 — 지금 지나가는 대운 */
-  const daeunIdx = chart.daeun.list.findIndex(d => d.startYear === cur.startYear);
+  /* 3컷 — 사랑과 관계 */
   cuts.push({
     no: 3,
     badge: '제3화',
-    title: '지금 지나가는 대운',
+    title: '사랑과 관계',
+    caption: `일지 ${chart.dayZhi} · 배우자성 ${spouseCnt}개${loveStar.length ? ` · ${loveStar.join('·')}` : ''}`,
+    narr: [
+      `${branchDeep.rhythm} ${branch.love}.`,
+      `배우자성(${meta.gender === 'M' ? '재성' : '관성'})이 ${spouseCnt}개. ${spouseCnt >= 2 ? '인연이 여러 번 오고, 그중 한 번은 결정적으로 깊어요.' : spouseCnt === 1 ? '인연이 한 번에 깊게 오는 대신, 타이밍을 놓치면 오래 기다려야 해요.' : '인연이 늦게 오는 편이라 먼저 다가가는 쪽이 유리해요.'}`,
+      deepStem ? deepStem.loveFix : '좋아해도 말을 아끼는 편이라, 상대는 영원히 모를 수 있어요.'
+    ],
+    bubbles: [
+      { kind: 'say', who: '상대', text: PARTNER_SAY[partnerEl] },
+      { kind: 'say', who: '나', text: LOVE_SAY[dominant] || '나, 표현이 서툴러서 미안해.' },
+      { kind: 'think', who: '도사', text: '이 사주의 이별은 싸워서가 아니라, 말을 안 해서 온다.' }
+    ],
+    art: artLove(t, 'c3', branch.animal),
+    foot: `#${branch.animal}의 사랑 · #${partnerEl} 기운에 약함`
+  });
+
+  /* 4컷 — 돈과 커리어의 무기 */
+  cuts.push({
+    no: 4,
+    badge: '제4화',
+    title: '돈과 커리어의 무기',
+    caption: `재성 ${jae} · 식상 ${(sc['식신'] || 0) + (sc['상관'] || 0)} · ${dominant} ${sc[dominant] || 0}`,
+    narr: [
+      deepStem ? deepStem.moneyIn : `재성이 ${jae}개. 돈은 쫓는 게 아니라, 잘하는 일에 몰입할 때 따라와요.`,
+      `천직 1순위는 ${deepStem ? deepStem.jobs[0].n : '전문직'}입니다. ${deepStem ? deepStem.jobs[0].w + '.' : '한 우물을 파는 자리가 맞아요.'} ${deepStem ? deepStem.role : ''}`,
+      `${dominant} 기운이 ${sc[dominant] || 0}개라 ${SIPSUNG[dominant].work}.`
+    ],
+    bubbles: [
+      { kind: 'say', who: '나', text: MONEY_SAY[dominant] || '이번엔 진짜 해볼 거야.' },
+      { kind: 'say', who: '도사', text: MONEY_TIP[dominant] || '벌기보다 남기는 구조를 먼저 만들어.' }
+    ],
+    art: artMoney(t, 'c4'),
+    foot: `#${deepStem ? deepStem.jobs[0].n.replace(/[\s·]/g, '') : '전문성'} · #재물그릇_${report.brief.moneyGrade.replace(/\s/g, '')}`
+  });
+
+  /* 5컷 — 지금 지나가는 대운 */
+  const daeunIdx = chart.daeun.list.findIndex(d => d.startYear === cur.startYear);
+  cuts.push({
+    no: 5,
+    badge: '제5화',
+    title: '지금, 이 대운의 장',
     caption: `${cur.gz} 대운 · ${cur.startAge}~${cur.endAge}세 (${cur.startYear}~${cur.endYear})`,
     narr: [
       `지금은 ${daeunIdx >= 0 ? `${daeunIdx + 1}번째` : '현재'} 대운, ${cur.gz}(${cur.ganKor}${cur.zhiKor}) ${cur.sipsung} 대운을 지나는 중이에요.`,
-      pick(rng, DAEUN_FLOW[cur.sipsung] || [flow27.year[0]])
+      pick(rng, DAEUN_FLOW[cur.sipsung] || [flow27.year[0]]),
+      `이 장이 끝나면 다음 무대가 열립니다. 지금 이 10년에서 무엇을 남기느냐가 다음 장의 대사를 바꿔요.`
     ],
-    bubbles: [{ kind: 'say', who: '나', text: DAEUN_SAY[cur.sipsung] || '이 구간, 그냥 지나치지 말자.' }],
-    art: artChapter(t, 'c3', cur.gz),
+    bubbles: [
+      { kind: 'say', who: '나', text: DAEUN_SAY[cur.sipsung] || '이 구간, 그냥 지나치지 말자.' },
+      { kind: 'say', who: '도사', text: cur.startAge >= 30 ? '지금은 결과를 만들 때야. 다음 장은 그 결과로 시작해.' : '지금은 기반을 만드는 장이야. 조급해하지 마.' }
+    ],
+    art: artChapter(t, 'c5', cur.gz),
     foot: `#${cur.sipsung} 대운 · #${cur.startAge}~${cur.endAge}세`
   });
 
-  /* 4컷 — 2027 정미년 예고편 */
+  /* 6컷 — 2027 정미년 예고편 */
   cuts.push({
-    no: 4,
-    badge: '제4화 · 예고편',
+    no: 6,
+    badge: '제6화 · 예고편',
     title: '2027 정미년 예고편',
     caption: `${y27.year} ${y27.gz} · ${y27.sipsung}의 해`,
     narr: [
       `2027년은 ${y27.gz}(${GAN_KOR[y27.gan]}${ZHI_KOR[y27.zhi]})년. 일간 기준 ${y27.sipsung} 기운이 들어옵니다. ${pick(rng, flow27.year)}`,
-      relText[0] || `일지와 특별한 충·합은 없어 흐름이 무난하게 이어져요. ${y27.sipsungZhi} 기운이 생활 속에서 은근히 작용합니다.`
+      relText[0] || `일지와 특별한 충·합은 없어 흐름이 무난하게 이어져요. ${y27.sipsungZhi} 기운이 생활 속에서 은근히 작용합니다.`,
+      `${flow27.keywords.join(' · ')} — 이 세 단어가 2027년의 지도예요.`
     ],
     bubbles: [
       { kind: 'shout', who: '예고', text: `2027 — ${flow27.keywords.map(k => k).join(' · ')}` },
-      { kind: 'say', who: '나', text: SEUN_SAY[y27.sipsung] || '내년, 미리 준비해두자.' }
+      { kind: 'say', who: '나', text: SEUN_SAY[y27.sipsung] || '내년, 미리 준비해두자.' },
+      { kind: 'think', who: '도사', text: '다음 화는 3월에 열린다. 그때 네가 뭘 하고 있느냐가 반이다.' }
     ],
-    art: artTrailer(t, 'c4', y27.gz),
+    art: artTrailer(t, 'c6', y27.gz),
     foot: `#${flow27.keywords.join(' · #')}`
   });
 
@@ -389,6 +523,6 @@ export function buildWebtoon(chart, report, score) {
     cuts,
     score,
     tagline: `${stem.short} 같은 ${branch.animal} — ${dominant} 기운으로 사는 사람`,
-    closing: '다음 화는 2027년에 열립니다. 3월, 당신의 선택.'
+    closing: '여섯 장면이 끝나면, 진짜 이야기는 2027년 3월에 열립니다. 같은 사주라도 선택에 따라 결말은 달라져요.'
   };
 }
