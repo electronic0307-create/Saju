@@ -8,6 +8,7 @@ import { aiAvailable, aiExplain } from './aiClient.js';
 import { scoreSaju } from './saju-score.js';
 import { buildWebtoon } from './saju-webtoon.js';
 import { buildDeep } from './saju-deep.js';
+import { buildStorytoon } from './saju-storytoon.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -188,22 +189,17 @@ function render() {
       <span>${escapeHtml(meta.city)} 기준</span>
     </div>`;
 
-  /* 사주 점수표 */
+  /* 점수 · 심층 */
   const score = scoreSaju(c);
   state.score = score;
   const deep = buildDeep(c, r, score);
   state.deep = deep;
   $('#score-block').innerHTML = scoreHtml(score);
 
-  /* 요약 + 목차 */
-  $('#summary-block').innerHTML = summaryHtml(deep.summary);
-  $('#report-nav').innerHTML = NAV_ITEMS.map(([id, label]) =>
-    `<a href="${id}" data-nav="${id}">${label}</a>`).join('');
+  /* 한눈에 보는 요약표 */
+  $('#summary-block').innerHTML = briefHtml(deep, c, r);
 
-  /* 6컷 웹툰 */
-  $('#webtoon-block').innerHTML = webtoonHtml(buildWebtoon(c, r, score));
-
-  /* chart */
+  /* 만세력 원국 */
   $('#chart-note').textContent = meta.timeKnown ? '4주 8자' : '3주 6자 (시간 모름)';
   let chartHtml = '<div class="rh"></div>' + c.pillars.map(p => `<div class="ph">${p.pos}</div>`).join('');
   const rows = [
@@ -232,104 +228,14 @@ function render() {
   notes.push(`공망 ${c.gongmang.join(' · ')}`);
   $('#calc-note').innerHTML = notes.map(n => `<span>· <b>${escapeHtml(n)}</b></span>`).join('');
 
-  /* ohaeng */
-  const maxEl = Math.max(...Object.values(c.ohaeng.count), 1);
-  $('#el-note').textContent = `총 ${c.ohaeng.total}자 기준`;
-  $('#el-bars').innerHTML = ['목', '화', '토', '금', '수'].map(k => `
-    <div class="bar-row">
-      <span class="lab">${k}(${OHAENG[k].han})</span>
-      <div class="bar"><i style="width:${(c.ohaeng.count[k] / maxEl) * 100}%;background:${EL_COLOR[k]}"></i></div>
-      <span class="val">${c.ohaeng.count[k]} · ${c.ohaeng.pct[k]}%</span>
-    </div>`).join('');
   drawRadar(c.ohaeng.count);
-  const strong = c.ohaeng.strongest, weak = c.ohaeng.weakest;
-  $('#el-advice').innerHTML = `
-    <div class="line"><b>${strong} ${c.ohaeng.count[strong]}개</b> — ${OHAENG[strong].over}</div>
-    <div class="line"><b>${weak} ${c.ohaeng.count[weak]}개</b> — ${OHAENG[weak].under}</div>
-    <div class="line"><b>처방</b> — ${OHAENG[weak].fix}. ${c.ohaeng.missing.length ? `${c.ohaeng.missing.join('·')} 기운이 아예 없으니 의식적으로 채우면 좋아요.` : '오행이 모두 있어 균형은 나쁘지 않아요.'}</div>`;
 
-  /* sipsung */
-  const ssOrder = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
-  const ssMax = Math.max(...ssOrder.map(k => c.sipsungCount[k] || 0), 1);
-  const groups = { 비겁: ['비견', '겁재'], 식상: ['식신', '상관'], 재성: ['편재', '정재'], 관성: ['편관', '정관'], 인성: ['편인', '정인'] };
-  const groupTxt = Object.entries(groups).map(([g, ks]) => {
-    const n = ks.reduce((a, k) => a + (c.sipsungCount[k] || 0), 0);
-    return `<span class="chip-s">${g} <b style="color:var(--gold-2)">${n}</b></span>`;
-  }).join('');
-  $('#ss-note').textContent = `${r.brief.dominant} 중심 · ${r.brief.strength}`;
-  $('#ss-bars').innerHTML = `<div class="chips" style="margin-bottom:10px">${groupTxt}</div>` + ssOrder.map(k => `
-    <div class="ss-row"><span style="color:${(c.sipsungCount[k] || 0) ? 'var(--text)' : 'var(--muted-2)'}">${k}</span>
-      <div class="bar"><i style="width:${((c.sipsungCount[k] || 0) / ssMax) * 100}%;background:${(c.sipsungCount[k] || 0) ? 'linear-gradient(90deg,#D9B36C,#F3E2B8)' : 'transparent'}"></i></div>
-      <span class="n">${c.sipsungCount[k] || 0}</span></div>`).join('');
-
-  /* sinsal */
-  const unique = [...new Map(c.sinsal.map(s => [s.name, s])).values()];
-  $('#sinsal').innerHTML = unique.length
-    ? unique.map(s => `<span class="chip-s ${SINSAL[s.name]?.good === true ? 'good' : SINSAL[s.name]?.good === false ? 'bad' : ''}">${s.name}<span class="w">${s.where}</span></span>`).join('')
-    : '<span class="chip-s">특이 신살 없음 — 담백한 원국</span>';
-  $('#sinsal-list').innerHTML = unique.map(s => `<div><b>${s.name}</b> — ${SINSAL[s.name]?.desc || ''}</div>`).join('');
-
-  /* AI 무료 → 심층 리포트 */
-  $('#deep-personality').innerHTML = deepCard({
-    title: '타고난 기질 & 팩폭 심층',
-    note: `${deep.personality.blocks.length}개 장면 · 근거 ${r.brief.dominant} ${c.sipsungCount[r.brief.dominant] || 0}개`,
-    lead: deep.personality.lead,
-    callout: deep.personality.callout,
-    blocks: deep.personality.blocks
-  });
-
-  $('#deep-love').innerHTML = deepCard({
-    title: '연애 & 결혼 심층',
-    note: `일지 ${c.dayZhi} · 배우자성 ${c.meta.gender === 'M' ? (c.sipsungCount['정재'] || 0) + (c.sipsungCount['편재'] || 0) : (c.sipsungCount['정관'] || 0) + (c.sipsungCount['편관'] || 0)}개`,
-    lead: deep.love.lead,
-    callout: deep.love.callout,
-    blocks: deep.love.blocks,
-    extra: spouseHtml(deep.love.spouse)
-  });
-
-  $('#deep-money').innerHTML = deepCard({
-    title: '재물 & 투자 심층',
-    note: `재물 그릇 ${escapeHtml(r.brief.moneyGrade)} · ${r.brief.moneyScore}점`,
-    lead: deep.money.lead,
-    callout: deep.money.callout,
-    blocks: deep.money.blocks,
-    extra: moneyFitHtml(deep.money.fit)
-  });
-
-  $('#deep-work').innerHTML = deepCard({
-    title: '직장 & 커리어 심층',
-    note: `관성 ${(c.sipsungCount['정관'] || 0) + (c.sipsungCount['편관'] || 0)}개 · 천직 TOP5`,
-    lead: deep.work.lead,
-    callout: deep.work.callout,
-    blocks: deep.work.blocks
-  });
-
-  $('#deep-health').innerHTML = deepCard({
-    title: '건강 & 멘탈 케어',
-    note: `${deep.strongEl} 과다 · ${deep.weakEl} 부족`,
-    lead: deep.health.lead,
-    callout: deep.health.callout,
-    blocks: deep.health.blocks
-  });
-
-  $('#luck-block').innerHTML = luckHtml(deep.luck);
-
-  $('#years').innerHTML = [r.free.seun2026, r.free.seun2027].map((y, i) => `
-    <div class="ai-block" style="${i ? 'margin-top:18px;padding-top:18px;border-top:1px dashed rgba(255,255,255,.08)' : ''}">
-      <h4>${escapeHtml(y.title)}</h4>
-      ${y.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
-      <div class="kw-row">${y.keywords.map(k => `<span class="kw">#${escapeHtml(k)}</span>`).join('')}</div>
-    </div>`).join('');
-
-  /* daeun */
-  $('#daeun-note').textContent = `대운수 ${c.daeun.startAge} · 만 나이 기준`;
-  $('#daeun').innerHTML = c.daeun.list.map(d => `
-    <div class="d ${d.startYear === c.daeun.current.startYear ? 'now' : ''}">
-      <div class="gz">${d.ganKor}${d.zhiKor}</div>
-      <div class="age">${d.startAge}~${d.endAge}세</div>
-      <div class="ss">${d.sipsung}</div>
-    </div>`).join('');
-  $('#daeun-now').textContent = r.free.daeunNow.title + ' — ' + r.free.daeunNow.body;
+  /* 장편 스크롤 웹툰 */
+  const st = buildStorytoon(c, r, score, deep);
+  state.storytoon = st;
+  $('#storytoon').innerHTML = coverHtml(st) + st.episodes.map(episodeHtml).join('');
+  $('#ep-nav').innerHTML = epNavHtml(st);
+  bindEpisodeNav(st);
 
   /* paid */
   $('#month-grid').innerHTML = deep.months.map(m => `
@@ -390,8 +296,8 @@ function render() {
 
   if (state.unlocked) document.body.classList.add('unlocked');
   setupSticky();
+  setupProgress();
 
-  // API 키가 설정돼 있으면 LLM 해설을 비동기로 덧붙입니다 (없으면 로컬 문장 그대로).
   if (aiAvailable()) {
     aiExplain('personality', c, r).then(t => {
       if (!t) return;
@@ -399,142 +305,360 @@ function render() {
       el.className = 'ai-block';
       el.innerHTML = `<h4>AI 라이브 해설</h4>${t.split(/\n+/).filter(Boolean).map(x => `<p>${escapeHtml(x)}</p>`).join('')}
         <p style="font-size:11.5px;color:var(--muted-2);margin-top:8px">LLM이 계산된 원국을 바탕으로 작성했습니다.</p>`;
-      $('#deep-personality').insertAdjacentHTML('beforeend', `<div class="acc-list" style="margin-top:4px">${el.innerHTML}</div>`);
+      const box = $('#summary-block');
+      if (box) box.insertAdjacentHTML('beforeend', `<div class="acc-list" style="margin-top:4px">${el.innerHTML}</div>`);
     });
   }
 }
 
-function cardHtml(title, body, extra) {
-  return `<div class="block-head"><h3>${title}</h3></div>${body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}${extra}`;
-}
-
-/* ---------------- 사주 점수표 ---------------- */
+/* ---------------- 컴팩트 점수표 ---------------- */
 function scoreHtml(s) {
-  const R = 54, C = 2 * Math.PI * R;
+  const R = 46, C = 2 * Math.PI * R;
   const arc = ((s.total / 100) * C).toFixed(1);
   const tone = s.total >= 84 ? 'hi' : s.total >= 74 ? 'mid' : 'lo';
   const bandOf = v => (v >= 82 ? 'hi' : v >= 70 ? 'mid' : 'lo');
   return `
   <div class="block-head"><h3>사주 점수표</h3><span class="note">오행 균형 · 용신 · 2027 세운 반영</span></div>
-  <div class="score-hero">
-    <div class="score-ring t-${tone}">
-      <svg viewBox="0 0 132 132" aria-hidden="true">
+  <div class="score-strip">
+    <div class="score-ring small t-${tone}">
+      <svg viewBox="0 0 110 110" aria-hidden="true">
         <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#F6E3B4"/><stop offset=".6" stop-color="#DDB56B"/><stop offset="1" stop-color="#C1934A"/>
         </linearGradient></defs>
-        <circle cx="66" cy="66" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
-        <circle cx="66" cy="66" r="54" fill="none" stroke="url(#ringGrad)" stroke-width="9" stroke-linecap="round"
-          stroke-dasharray="${arc} ${C.toFixed(1)}" transform="rotate(-90 66 66)"/>
+        <circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="8"/>
+        <circle cx="55" cy="55" r="${R}" fill="none" stroke="url(#ringGrad)" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="${arc} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/>
       </svg>
       <div class="score-num"><b>${s.total}</b><span>/ 100</span></div>
     </div>
-    <div class="score-hero-txt">
+    <div class="score-strip-txt">
       <div class="score-badges">
         <span class="badge-top">상위 ${s.topPct}%</span>
         <span class="badge-grade">${s.grade} · ${escapeHtml(s.gradeName)}</span>
       </div>
       <p class="score-sub">${escapeHtml(s.sub)}</p>
-      <div class="score-tags">${s.areas.map(a => `<span class="score-tag">${a.icon} ${a.label} <b>${a.score}</b></span>`).join('')}</div>
     </div>
   </div>
-  <div class="area-list">
+  <div class="area-pills">
     ${s.areas.map(a => `
-      <div class="area">
-        <div class="area-top">
-          <span class="area-name">${a.icon} ${a.label}</span>
-          <span class="area-tag">${escapeHtml(a.tag)}</span>
-          <span class="area-score t-${bandOf(a.score)}">${a.score}<i>점</i></span>
-        </div>
-        <div class="gauge"><i class="g-${bandOf(a.score)}" style="width:${a.score}%"></i></div>
-        <p class="area-cmt">${escapeHtml(a.comment)}</p>
+      <div class="area-pill">
+        <span class="ap-top">${a.icon} ${a.label}<b class="t-${bandOf(a.score)}">${a.score}</b></span>
+        <span class="ap-bar"><i class="g-${bandOf(a.score)}" style="width:${a.score}%"></i></span>
       </div>`).join('')}
   </div>
   <p class="score-foot">점수는 원국 오행 균형 · 신강약 · 용신 · 2027 정미년 합충으로 계산한 재미용 지표예요. 같은 생년월일시면 항상 같은 점수가 나옵니다.</p>`;
 }
 
-/* ---------------- 심층 리포트 ---------------- */
-const NAV_ITEMS = [
-  ['#summary-block', '요약'], ['#chart-block', '원국'], ['#webtoon-block', '6컷 웹툰'],
-  ['#deep-personality', '기질'], ['#deep-love', '연애'], ['#deep-money', '재물'],
-  ['#deep-work', '직업'], ['#deep-health', '건강'], ['#luck-block', '개운'],
-  ['#year-block', '2027'], ['#daeun-block', '대운'], ['#paid-months', '월별']
-];
-
-function summaryHtml(s) {
+/* ---------------- 한눈에 보는 요약표 ---------------- */
+function briefHtml(deep, c, r) {
+  const s = deep.summary;
+  const strong = c.ohaeng.strongest, weak = c.ohaeng.weakest;
+  const maxEl = Math.max(...Object.values(c.ohaeng.count), 1);
+  const ssOrder = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
+  const ssMax = Math.max(...ssOrder.map(k => c.sipsungCount[k] || 0), 1);
+  const groups = { 비겁: ['비견', '겁재'], 식상: ['식신', '상관'], 재성: ['편재', '정재'], 관성: ['편관', '정관'], 인성: ['편인', '정인'] };
+  const groupTxt = Object.entries(groups).map(([g, ks]) => {
+    const n = ks.reduce((a, k) => a + (c.sipsungCount[k] || 0), 0);
+    return `<span class="chip-s">${g} <b style="color:var(--gold-2)">${n}</b></span>`;
+  }).join('');
+  const unique = [...new Map(c.sinsal.map(x => [x.name, x])).values()];
+  const score = state.score;
   return `
-  <div class="block-head"><h3>한눈에 보는 내 사주</h3><span class="note">3줄 요약 · 핵심 지표</span></div>
-  <div class="sum-lines">
-    ${s.lines.map((l, i) => `<p><b>${String(i + 1).padStart(2, '0')}</b><span>${escapeHtml(l)}</span></p>`).join('')}
-  </div>
-  <div class="metrics">${s.metrics.map(m => `<div><span>${escapeHtml(m.k)}</span><b>${escapeHtml(m.v)}</b></div>`).join('')}</div>
-  <div class="chips" style="margin-top:12px">${s.keywords.map(k => `<span class="chip-s">#${escapeHtml(k)}</span>`).join('')}</div>`;
+  <summary class="brief-summary">
+    <span class="brief-t">한눈에 보는 요약표</span>
+    <span class="brief-sub">3줄 요약 · 오행 · 십성 · 신살 · 영역 점수</span>
+    <span class="brief-arrow">▾</span>
+  </summary>
+  <div class="brief-body">
+    <section class="brief-sec">
+      <h4>3줄 요약</h4>
+      <div class="sum-lines">${s.lines.map((l, i) => `<p><b>${String(i + 1).padStart(2, '0')}</b><span>${escapeHtml(l)}</span></p>`).join('')}</div>
+      <div class="metrics">${s.metrics.map(m => `<div><span>${escapeHtml(m.k)}</span><b>${escapeHtml(m.v)}</b></div>`).join('')}</div>
+      <div class="chips" style="margin-top:12px">${s.keywords.map(k => `<span class="chip-s">#${escapeHtml(k)}</span>`).join('')}</div>
+    </section>
+
+    <section class="brief-sec">
+      <h4>오행 밸런스 <span class="note">총 ${c.ohaeng.total}자 기준</span></h4>
+      <div class="el-layout">
+        <div class="bars">${['목', '화', '토', '금', '수'].map(k => `
+          <div class="bar-row">
+            <span class="lab">${k}(${OHAENG[k].han})</span>
+            <div class="bar"><i style="width:${(c.ohaeng.count[k] / maxEl) * 100}%;background:${EL_COLOR[k]}"></i></div>
+            <span class="val">${c.ohaeng.count[k]} · ${c.ohaeng.pct[k]}%</span>
+          </div>`).join('')}</div>
+        <svg class="radar" id="radar" viewBox="0 0 200 200" aria-label="오행 레이더 차트"></svg>
+      </div>
+      <div class="advice">
+        <div class="line"><b>${strong} ${c.ohaeng.count[strong]}개</b> — ${OHAENG[strong].over}</div>
+        <div class="line"><b>${weak} ${c.ohaeng.count[weak]}개</b> — ${OHAENG[weak].under}</div>
+        <div class="line"><b>처방</b> — ${OHAENG[weak].fix}. ${c.ohaeng.missing.length ? `${c.ohaeng.missing.join('·')} 기운이 아예 없으니 의식적으로 채우면 좋아요.` : '오행이 모두 있어 균형은 나쁘지 않아요.'}</div>
+      </div>
+    </section>
+
+    <section class="brief-sec">
+      <h4>십성 구조 <span class="note">${r.brief.dominant} 중심 · ${r.brief.strength}</span></h4>
+      <div class="chips" style="margin-bottom:10px">${groupTxt}</div>
+      ${ssOrder.map(k => `
+        <div class="ss-row"><span style="color:${(c.sipsungCount[k] || 0) ? 'var(--text)' : 'var(--muted-2)'}">${k}</span>
+          <div class="bar"><i style="width:${((c.sipsungCount[k] || 0) / ssMax) * 100}%;background:${(c.sipsungCount[k] || 0) ? 'linear-gradient(90deg,#D9B36C,#F3E2B8)' : 'transparent'}"></i></div>
+          <span class="n">${c.sipsungCount[k] || 0}</span></div>`).join('')}
+    </section>
+
+    <section class="brief-sec">
+      <h4>신살 <span class="note">겹치는 살은 한 번만 표시</span></h4>
+      <div class="chips">${unique.length
+        ? unique.map(x => `<span class="chip-s ${SINSAL[x.name]?.good === true ? 'good' : SINSAL[x.name]?.good === false ? 'bad' : ''}">${x.name}<span class="w">${x.where}</span></span>`).join('')
+        : '<span class="chip-s">특이 신살 없음 — 담백한 원국</span>'}</div>
+      <div class="sinsal-list">${unique.map(x => `<div><b>${x.name}</b> — ${SINSAL[x.name]?.desc || ''}</div>`).join('')}</div>
+    </section>
+
+    <section class="brief-sec">
+      <h4>영역별 점수와 한 줄 코멘트</h4>
+      <div class="area-list">
+        ${score.areas.map(a => `
+          <div class="area">
+            <div class="area-top">
+              <span class="area-name">${a.icon} ${a.label}</span>
+              <span class="area-tag">${escapeHtml(a.tag)}</span>
+              <span class="area-score">${a.score}<i>점</i></span>
+            </div>
+            <div class="gauge"><i class="g-${a.score >= 82 ? 'hi' : a.score >= 70 ? 'mid' : 'lo'}" style="width:${a.score}%"></i></div>
+            <p class="area-cmt">${escapeHtml(a.comment)}</p>
+          </div>`).join('')}
+      </div>
+    </section>
+  </div>`;
 }
 
-function calloutHtml(c) {
-  return `<div class="callout"><span class="co-label">${escapeHtml(c.t)}</span><p>${escapeHtml(c.b)}</p></div>`;
-}
-
-function deepCard(o) {
-  return `<div class="block-head"><h3>${escapeHtml(o.title)}</h3><span class="note">${escapeHtml(o.note || '')}</span></div>
-  ${o.lead ? `<p class="deep-lead">${escapeHtml(o.lead)}</p>` : ''}
-  ${o.callout ? calloutHtml(o.callout) : ''}
-  <div class="acc-list">${(o.blocks || []).map(accHtml).join('')}</div>
-  ${o.extra || ''}`;
-}
-
-function accHtml(b, i) {
-  return `<details class="acc" ${i === 0 ? 'open' : ''}>
-    <summary><span class="acc-t">${escapeHtml(b.t)}</span><span class="acc-sub">${escapeHtml(b.sub || '')}</span></summary>
-    <div class="acc-body">
-      ${(b.paras || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}
-      ${b.jobs ? jobList(b.jobs) : ''}
-      ${b.routine ? routineHtml(b.routine) : ''}
-      ${b.tip ? `<p class="tip-line"><span class="tip-arw">➜</span> ${escapeHtml(b.tip)}</p>` : ''}
+/* ---------------- 장편 스토리툰 ---------------- */
+function coverHtml(st) {
+  return `
+  <section class="toon-cover" id="ep-cover">
+    <div class="cover-art">${st.cover.scene}</div>
+    <div class="cover-veil"></div>
+    <div class="cover-body">
+      <span class="cover-kicker">四柱閣 · 장편 스토리툰</span>
+      <h2 class="cover-title">${escapeHtml(st.cover.title)}</h2>
+      <p class="cover-sub">${escapeHtml(st.cover.sub)}</p>
+      <p class="cover-tag">${escapeHtml(st.cover.tagline)}</p>
+      <div class="cover-meta"><span>${escapeHtml(st.cover.chars)}</span><span>무료 6화 + 특별편</span></div>
+      <a class="btn primary" href="#ep0">1화부터 정주행 →</a>
     </div>
-  </details>`;
+  </section>`;
 }
 
-function jobList(jobs) {
-  return `<ol class="job-list">${jobs.map((j, i) => `
-    <li><span class="rank">${i + 1}</span><div><b>${escapeHtml(j.n)}</b><em>${escapeHtml(j.w)}</em></div></li>`).join('')}</ol>`;
-}
-
-function routineHtml(list) {
-  return `<div class="routine">${list.map(r => `
-    <div class="rt"><span>${escapeHtml(r.t)}</span><p>${escapeHtml(r.d)}</p></div>`).join('')}</div>`;
-}
-
-function moneyFitHtml(fit) {
-  return `<p class="sub-label">수입원 적합도 — 나에게 맞는 돈 버는 방식</p>
-  <div class="fit-list">${fit.map(f => `
-    <div class="fit-row">
-      <span class="fit-k">${escapeHtml(f.k)}<em>${escapeHtml(f.d)}</em></span>
-      <span class="fit-bar"><i style="width:${f.v}%"></i></span>
-      <b>${f.v}</b>
-    </div>`).join('')}</div>`;
-}
-
-function spouseHtml(sp) {
-  return `<div class="spouse-card">
-    <h4>운명의 짝 — 이 사람을 만나면 알아볼 겁니다</h4>
-    <div class="spouse-row"><span>외형·분위기</span><p>${escapeHtml(sp.look)}</p></div>
-    <div class="spouse-row"><span>직업·생활</span><p>${escapeHtml(sp.job)}</p></div>
-    <div class="spouse-row"><span>인연의 결</span><p>${escapeHtml(sp.from)}</p></div>
-  </div>`;
-}
-
-function luckHtml(l) {
+function episodeHtml(ep) {
   return `
-  <div class="block-head"><h3>개운 처방전 — 나만의 개운법</h3><span class="note">${escapeHtml(l.element)} 보강</span></div>
-  <p class="deep-lead">${escapeHtml(l.lead)}</p>
-  <div class="luck-grid">
-    ${l.items.map(it => `
-      <div class="luck-card">
-        <div class="lk-top"><span class="lk-ico">${it.icon}</span><span class="lk-lab">${escapeHtml(it.label)}</span></div>
-        <div class="lk-val"${it.hex ? ` style="--sw:${it.hex}"` : ''}>${it.hex ? '<i class="sw"></i>' : ''}${escapeHtml(it.value)}</div>
-        <p>${escapeHtml(it.note)}</p>
-      </div>`).join('')}
-  </div>`;
+  <section class="episode" id="${ep.id}" data-ep="${ep.id}" data-tone="${ep.tone}">
+    <header class="ep-banner">
+      <span class="ep-mark">${ep.no === 'PROLOGUE' ? '序' : (ep.no.replace(/[^0-9]/g, '') || '終')}</span>
+      <div class="ep-no">${escapeHtml(ep.no)}</div>
+      <h3 class="ep-title">${escapeHtml(ep.title)}</h3>
+      <p class="ep-sub">${escapeHtml(ep.sub)}</p>
+      <div class="ep-meta">${ep.cuts.length}컷</div>
+      <div class="ep-rule"></div>
+    </header>
+    ${ep.cuts.map(cutHtml).join('')}
+    <div class="ep-end">
+      <span class="ep-end-label">${escapeHtml(ep.end.label)}</span>
+      <p>${escapeHtml(ep.end.line)}</p>
+      <div class="ep-next">다음 화 · ${escapeHtml(ep.end.next)}</div>
+    </div>
+  </section>`;
+}
+
+function cutHtml(c) {
+  return `
+  <article class="cut" id="${c.id}" data-h="${c.H}">
+    <div class="cut-stage">
+      ${c.art}
+      ${c.over ? `<div class="over-bubble bub-${c.over.kind || 'say'} pos-${c.over.pos || 'tr'}">${escapeHtml(c.over.text)}</div>` : ''}
+      ${c.sfx ? `<span class="sfx" style="left:${c.sfx.x}%;top:${c.sfx.y}%;transform:rotate(${c.sfx.rot}deg);font-size:${c.sfx.size}px">${escapeHtml(c.sfx.text)}</span>` : ''}
+      <span class="cut-no">${c.no}</span>
+      ${c.caption ? `<span class="cut-caption">${escapeHtml(c.caption)}</span>` : ''}
+    </div>
+    <div class="cut-panel">
+      ${c.narr.length ? `<div class="narr">${c.narr.map(t => `<p>${escapeHtml(t)}</p>`).join('')}</div>` : ''}
+      ${c.bubbles.map(bubbleHtml).join('')}
+      ${c.card ? toonCardHtml(c.card) : ''}
+      ${c.tip ? `<div class="dosa-tip"><span class="dt-label">도사님 한마디</span><p>${escapeHtml(c.tip)}</p></div>` : ''}
+      ${c.foot ? `<span class="cut-foot">${escapeHtml(c.foot)}</span>` : ''}
+    </div>
+  </article>`;
+}
+
+function bubbleHtml(b) {
+  const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : 'say';
+  const who = b.who === '도사' ? 'dosa' : b.who === '나' ? 'me' : 'other';
+  return `<div class="bub bub-${kind} who-${who}"><span class="bub-who">${escapeHtml(b.who)}</span><p>${escapeHtml(b.text)}</p></div>`;
+}
+
+function toonCardHtml(card) {
+  const c = state.chart, deep = state.deep;
+  if (card.type === 'diagnosis') {
+    const items = [
+      ['일간', `${c.dayGan}(${c.pillars[2].ganKor}) · ${c.pillars[2].ganEl}`],
+      ['신강·신약', deep.summary.metrics.find(m => m.k === '신강·신약')?.v || '—'],
+      ['주도 십성', `${deep.summary.metrics.find(m => m.k === '주도 십성')?.v || ''}`],
+      ['용신 방향', `${deep.yongEl} 보강`],
+      ['부족 오행', `${deep.weakEl} ${c.ohaeng.count[deep.weakEl]}개`],
+      ['신살', [...new Set(c.sinsal.map(x => x.name))].slice(0, 3).join(' · ') || '없음']
+    ];
+    return `<div class="info-card diag"><div class="ic-head"><span>四柱診斷</span><b>이 사주의 진단서</b></div>
+      <div class="diag-grid">${items.map(([k, v]) => `<div><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`).join('')}</div></div>`;
+  }
+  if (card.type === 'spouse') {
+    return `<div class="info-card spouse">
+      <div class="ic-head"><span>DESTINY</span><b>운명의 짝 프로필</b></div>
+      <div class="spouse-row"><span>외형·분위기</span><p>${escapeHtml(card.spouse.look)}</p></div>
+      <div class="spouse-row"><span>직업·생활</span><p>${escapeHtml(card.spouse.job)}</p></div>
+      <div class="spouse-row"><span>인연의 결</span><p>${escapeHtml(card.spouse.from)}</p></div>
+      <div class="spouse-tags"><span>${card.el}의 결</span><span>${escapeHtml(card.el)} 기운</span></div>
+    </div>`;
+  }
+  if (card.type === 'chips') {
+    return `<div class="info-card chips-card">
+      <div class="ic-head"><span>MATCH</span><b>찰떡궁합 키워드</b></div>
+      <div class="chips">
+        ${card.partnerStems.map(s => `<span class="chip-s">${s} 일간</span>`).join('')}
+        <span class="chip-s">배우자성 ${card.spouseEl}</span>
+        ${card.loveStar.map(s => `<span class="chip-s">${s}</span>`).join('')}
+        ${card.noble.map(s => `<span class="chip-s good">${s}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+  if (card.type === 'timing') {
+    return `<div class="info-card timing">
+      <div class="ic-head"><span>TIMING</span><b>${card.genderM ? '정재' : '정관'}가 들어오는 해</b></div>
+      <div class="timing-row">${card.years.length
+        ? card.years.map(y => `<span class="year-chip"><b>${y.year}</b><i>${y.gz} · ${y.sp}</i></span>`).join('')
+        : '<span class="year-chip muted">10년 안에 뚜렷한 해가 없어요 — 대운 흐름을 보세요</span>'}</div>
+    </div>`;
+  }
+  if (card.type === 'fit') {
+    return `<div class="info-card fit">
+      <div class="ic-head"><span>MONEY</span><b>수입원 적합도</b></div>
+      ${card.fit.map(f => `<div class="fit-row">
+        <span class="fit-k">${escapeHtml(f.k)}<em>${escapeHtml(f.d)}</em></span>
+        <span class="fit-bar"><i style="width:${f.v}%"></i></span>
+        <b>${f.v}</b></div>`).join('')}
+    </div>`;
+  }
+  if (card.type === 'jobs') {
+    return `<div class="info-card jobs">
+      <div class="ic-head"><span>CLASS</span><b>천직 TOP 5</b></div>
+      <ol class="job-list">${card.jobs.map((j, i) => `
+        <li><span class="rank">${i + 1}</span><div><b>${escapeHtml(j.n)}</b><em>${escapeHtml(j.w)}</em></div></li>`).join('')}</ol>
+    </div>`;
+  }
+  if (card.type === 'career') {
+    return `<div class="info-card career">
+      <div class="ic-head"><span>CAREER</span><b>승부수 카드</b></div>
+      <div class="diag-grid">
+        <div><span>관성</span><b>${card.gwan}개</b></div>
+        <div><span>인성</span><b>${card.inSeong}개</b></div>
+        <div><span>현재 대운</span><b>${card.cur.gz} ${card.cur.sipsung}</b></div>
+        <div><span>이동 창</span><b>${card.moveWindow.map(d => `${d.startAge}~${d.endAge}세`).join(' · ') || '현재 대운'}</b></div>
+      </div>
+    </div>`;
+  }
+  if (card.type === 'luck') {
+    return `<div class="info-card luck">
+      <div class="ic-head"><span>INVENTORY</span><b>개운 아이템 6종 · ${card.luck.element} 보강</b></div>
+      <div class="luck-grid">${card.luck.items.map(it => `
+        <div class="luck-card">
+          <div class="lk-top"><span class="lk-ico">${it.icon}</span><span class="lk-lab">${escapeHtml(it.label)}</span></div>
+          <div class="lk-val"${it.hex ? ` style="--sw:${it.hex}"` : ''}>${it.hex ? '<i class="sw"></i>' : ''}${escapeHtml(it.value)}</div>
+          <p>${escapeHtml(it.note)}</p>
+        </div>`).join('')}</div>
+    </div>`;
+  }
+  if (card.type === 'routine') {
+    return `<div class="info-card routine">
+      <div class="ic-head"><span>ROUTINE</span><b>하루 10분 개운 루틴</b></div>
+      <div class="routine">${card.routine.map(x => `
+        <div class="rt"><span>${escapeHtml(x.t)}</span><p>${escapeHtml(x.d)}</p></div>`).join('')}</div>
+    </div>`;
+  }
+  if (card.type === 'timeline') {
+    return `<div class="info-card timeline">
+      <div class="ic-head"><span>DAEUN</span><b>10년 대운 타임라인</b></div>
+      <div class="tl-row">${card.list.map(d => `
+        <div class="tl-item ${d.startYear === card.cur.startYear ? 'now' : ''}">
+          <b>${d.startAge}</b><span>${d.gz}</span><i>${d.sipsung}</i>
+        </div>`).join('')}</div>
+      <p class="tl-note">숫자는 시작 나이(만) · 지금은 ${card.cur.gz} ${card.cur.sipsung} 대운</p>
+    </div>`;
+  }
+  if (card.type === 'keywords') {
+    return `<div class="info-card keywords">
+      <div class="ic-head"><span>KEYWORD</span><b>${escapeHtml(card.label)}</b></div>
+      <div class="chips">${card.keywords.map(k => `<span class="chip-s">#${escapeHtml(k)}</span>`).join('')}</div>
+    </div>`;
+  }
+  return '';
+}
+
+/* ---------------- 화별 이동 바 ---------------- */
+function epNavHtml(st) {
+  const shortNo = (ep) => ep.no === 'PROLOGUE' ? 'P' : ep.no.replace(/[^0-9]/g, '') || '+';
+  const label = (ep) => ep.no === 'PROLOGUE' ? '프롤로그' : (ep.label.replace(/^\d화\s*/, '') || ep.no);
+  return `<div class="ep-nav-track">
+    ${st.episodes.map(ep => `<a class="ep-chip" href="#${ep.id}" data-ep="${ep.id}"><b>${shortNo(ep)}</b><span>${escapeHtml(label(ep))}</span></a>`).join('')}
+    <a class="ep-chip ep-chip-lock" href="#ep-special" data-ep="ep-special"><b>+</b><span>특별편</span></a>
+  </div>
+  <div class="ep-progress"><i id="ep-progress-bar"></i></div>`;
+}
+
+function bindEpisodeNav(st) {
+  const nav = $('#ep-nav');
+  if (!nav) return;
+  const chips = [...nav.querySelectorAll('.ep-chip')];
+  const eps = [...document.querySelectorAll('#webtoon-block .episode')];
+  if (window.__epObserver) window.__epObserver.disconnect();
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      const id = e.target.dataset.ep;
+      chips.forEach(ch => ch.classList.toggle('active', ch.dataset.ep === id));
+      const active = chips.find(ch => ch.dataset.ep === id);
+      if (active && nav.scrollWidth > nav.clientWidth) {
+        const r = active.getBoundingClientRect(), nr = nav.getBoundingClientRect();
+        if (r.left < nr.left + 20 || r.right > nr.right - 20) {
+          nav.scrollTo({ left: nav.scrollLeft + (r.left - nr.left) - 24, behavior: 'smooth' });
+        }
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+  eps.forEach(ep => io.observe(ep));
+  window.__epObserver = io;
+  chips.forEach(ch => ch.addEventListener('click', (ev) => {
+    const target = document.querySelector(ch.getAttribute('href'));
+    if (!target) return;
+    ev.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', ch.getAttribute('href'));
+  }));
+}
+
+function setupProgress() {
+  const bar = $('#ep-progress-bar');
+  const viewer = $('#webtoon-block');
+  if (!bar || !viewer) return;
+  const onScroll = () => {
+    const rect = viewer.getBoundingClientRect();
+    const total = rect.height - window.innerHeight * .6;
+    const done = Math.min(1, Math.max(0, (-rect.top + window.innerHeight * .3) / Math.max(1, total)));
+    bar.style.width = (done * 100).toFixed(1) + '%';
+  };
+  window.removeEventListener('scroll', window.__epProg);
+  window.__epProg = onScroll;
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+}
+
+function cardHtml(title, body, extra) {
+  return `<div class="block-head"><h3>${title}</h3></div>${body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}${extra}`;
 }
 
 function wealthSvg(deep) {
@@ -609,7 +733,7 @@ function drawRadar(count) {
 }
 
 function scrollToTheme() {
-  const map = { life: 0, year: '#year-block', love: '#deep-love', money: '#deep-money' };
+  const map = { life: '#ep-cover', year: '#ep6', love: '#ep2', money: '#ep3' };
   const target = map[state.theme];
   if (typeof target === 'string') $(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   else window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -618,10 +742,12 @@ function scrollToTheme() {
 /* ---------------- sticky cta ---------------- */
 function setupSticky() {
   const el = $('#sticky-cta');
+  const hook = $('#ep6');
   const onScroll = () => {
     if (!state.report || state.unlocked) { el.classList.remove('show'); return; }
     const y = window.scrollY;
-    el.classList.toggle('show', y > 700);
+    const top = hook ? hook.getBoundingClientRect().top : 0;
+    el.classList.toggle('show', y > 700 && top < window.innerHeight * .95);
   };
   window.removeEventListener('scroll', window.__sticky);
   window.__sticky = onScroll;
