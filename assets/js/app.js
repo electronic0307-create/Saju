@@ -236,6 +236,8 @@ function render() {
   $('#storytoon').innerHTML = coverHtml(st) + st.episodes.map(episodeHtml).join('');
   $('#ep-nav').innerHTML = epNavHtml(st);
   bindEpisodeNav(st);
+  bindChoices();
+  setupToonReveal();
 
   /* paid */
   $('#month-grid').innerHTML = deep.months.map(m => `
@@ -434,7 +436,9 @@ function briefHtml(deep, c, r) {
 function coverHtml(st) {
   return `
   <section class="toon-cover" id="ep-cover">
-    <div class="cover-art">${st.cover.scene}</div>
+    <div class="cover-art">${st.cover.img
+      ? `<img class="cover-img" src="${st.cover.img}" alt="사주각 표지 — 도사와 주인공" decoding="async">`
+      : st.cover.scene}</div>
     <div class="cover-veil"></div>
     <div class="cover-body">
       <span class="cover-kicker">四柱閣 · 장편 스토리툰</span>
@@ -459,6 +463,7 @@ function episodeHtml(ep) {
       <div class="ep-rule"></div>
     </header>
     ${ep.cuts.map(cutHtml).join('')}
+    ${ep.choice ? choiceHtml(ep.choice) : ''}
     <div class="ep-end">
       <span class="ep-end-label">${escapeHtml(ep.end.label)}</span>
       <p>${escapeHtml(ep.end.line)}</p>
@@ -468,10 +473,13 @@ function episodeHtml(ep) {
 }
 
 function cutHtml(c) {
+  const overs = (c.overs || []).map((o, i) => { const pos = o.pos || ['tr', 'bl', 'tl', 'br'][i % 4];
+    return `<div class="over-bubble bub-${o.kind || 'say'} pos-${pos}">${escapeHtml(o.text)}</div>`; }).join('');
   return `
   <article class="cut" id="${c.id}" data-h="${c.H}">
-    <div class="cut-stage">
-      ${c.art}
+    <div class="cut-stage${c.img ? ' has-img' : ''}">
+      ${c.img ? `<img class="cut-img" src="${c.img}" alt="${escapeHtml(c.imgAlt || c.caption || '')}" loading="lazy" decoding="async" style="object-position:${c.imgPos}">` : c.art}
+      ${overs}
       ${c.over ? `<div class="over-bubble bub-${c.over.kind || 'say'} pos-${c.over.pos || 'tr'}">${escapeHtml(c.over.text)}</div>` : ''}
       ${c.sfx ? `<span class="sfx" style="left:${c.sfx.x}%;top:${c.sfx.y}%;transform:rotate(${c.sfx.rot}deg);font-size:${c.sfx.size}px">${escapeHtml(c.sfx.text)}</span>` : ''}
       <span class="cut-no">${c.no}</span>
@@ -481,7 +489,8 @@ function cutHtml(c) {
       ${c.narr.length ? `<div class="narr">${c.narr.map(t => `<p>${escapeHtml(t)}</p>`).join('')}</div>` : ''}
       ${c.bubbles.map(bubbleHtml).join('')}
       ${c.card ? toonCardHtml(c.card) : ''}
-      ${c.tip ? `<div class="dosa-tip"><span class="dt-label">도사님 한마디</span><p>${escapeHtml(c.tip)}</p></div>` : ''}
+      ${c.choice ? choiceHtml(c.choice) : ''}
+      ${c.tip ? `<div class="dosa-tip"><span class="dt-label">도사님 한마디</span><p>“${escapeHtml(c.tip)}”</p></div>` : ''}
       ${c.foot ? `<span class="cut-foot">${escapeHtml(c.foot)}</span>` : ''}
     </div>
   </article>`;
@@ -491,6 +500,87 @@ function bubbleHtml(b) {
   const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : 'say';
   const who = b.who === '도사' ? 'dosa' : b.who === '나' ? 'me' : 'other';
   return `<div class="bub bub-${kind} who-${who}"><span class="bub-who">${escapeHtml(b.who)}</span><p>${escapeHtml(b.text)}</p></div>`;
+}
+
+/* ---------------- 인터랙티브 선택지 ---------------- */
+function choiceHtml(ch) {
+  return `<div class="choice-card" data-choice="${ch.id}">
+    <span class="ch-glow"></span>
+    <div class="ch-top">
+      <span class="ch-kicker">${escapeHtml(ch.kicker)}</span>
+      <b class="ch-q">${escapeHtml(ch.q)}</b>
+      <p class="ch-hint">${escapeHtml(ch.hint)}</p>
+    </div>
+    <div class="ch-opts">${ch.options.map(o => `<button type="button" class="ch-opt" data-key="${o.key}"><span class="ch-ico">${o.ico}</span><span class="ch-label">${escapeHtml(o.label)}</span></button>`).join('')}</div>
+    <div class="ch-res" hidden></div>
+    <p class="ch-note">${escapeHtml(ch.note || '')}</p>
+  </div>`;
+}
+
+function bindChoices() {
+  document.querySelectorAll('#storytoon .choice-card').forEach(card => {
+    if (card.dataset.bound) return;
+    card.dataset.bound = '1';
+    card.addEventListener('click', ev => {
+      const retry = ev.target.closest('.ch-retry');
+      if (retry) {
+        const res = card.querySelector('.ch-res');
+        res.hidden = true; res.classList.remove('show'); res.innerHTML = '';
+        card.classList.remove('answered');
+        card.querySelectorAll('.ch-opt').forEach(b => b.classList.remove('active'));
+        return;
+      }
+      const btn = ev.target.closest('.ch-opt');
+      if (!btn) return;
+      const ch = state.storytoon && state.storytoon.choices && state.storytoon.choices[card.dataset.choice];
+      if (!ch) return;
+      const idx = ch.options.findIndex(o => o.key === btn.dataset.key);
+      const opt = ch.options[idx];
+      if (!opt) return;
+      renderChoiceResult(card, ch, opt, idx);
+      const res = card.querySelector('.ch-res');
+      const top = card.getBoundingClientRect().top;
+      if (top < 60) window.scrollBy({ top: top - 90, behavior: 'smooth' });
+      res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+}
+
+function renderChoiceResult(card, ch, opt, idx) {
+  const res = card.querySelector('.ch-res');
+  const verdict = opt.verdict || { tone: 'mid', text: '그럴 수도 있지.' };
+  res.innerHTML = `
+    <div class="ch-figure">
+      <img src="assets/img/toon/13_dosa_smug.webp" alt="팩폭을 날리는 도사" loading="lazy" decoding="async">
+      <span class="ch-verdict ${verdict.tone}">${escapeHtml(verdict.text)}</span>
+    </div>
+    <div class="ch-line"><span class="ch-who">도사</span><p>${escapeHtml(opt.dosa)}</p></div>
+    <div class="ch-metrics">${(ch.metrics || opt.metrics || []).map((m, i) => `
+      <div class="ch-metric${ch.metrics && i === idx ? ' on' : ''}"><span class="ch-mk">${escapeHtml(m.k)}</span><span class="ch-bar"><i style="width:${m.v}%"></i></span><b>${m.v}</b></div>`).join('')}</div>
+    <ul class="ch-acts">${(opt.acts || []).map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+    <div class="ch-line me"><span class="ch-who">나</span><p>${escapeHtml(opt.me)}</p></div>
+    <div class="ch-foot"><button type="button" class="ch-retry">다시 골라보기</button></div>`;
+  res.hidden = false;
+  card.classList.add('answered');
+  card.querySelectorAll('.ch-opt').forEach(b => b.classList.toggle('active', b.dataset.key === opt.key));
+  requestAnimationFrame(() => res.classList.add('show'));
+}
+
+/* 스크롤에 맞춰 컷이 톡톡 등장 */
+function setupToonReveal() {
+  const root = document.querySelector('#storytoon');
+  if (!root) return;
+  root.classList.add('reveal-on');
+  const items = [...root.querySelectorAll('.cut')];
+  if (!('IntersectionObserver' in window)) { items.forEach(el => el.classList.add('in')); return; }
+  if (window.__toonRevealIO) window.__toonRevealIO.disconnect();
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.04 });
+  items.forEach((el, i) => { if (i < 2) el.classList.add('in'); else io.observe(el); });
+  window.__toonRevealIO = io;
+  clearTimeout(window.__toonRevealT);
+  window.__toonRevealT = setTimeout(() => items.forEach(el => el.classList.add('in')), 5000);
 }
 
 function toonCardHtml(card) {
