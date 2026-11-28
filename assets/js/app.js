@@ -1779,8 +1779,13 @@ async function runAiScript() {
       },
       onEpisode: (ep, i, total, all) => {
         if (state.aiRun.cancelled) return;
+        const anchor = i === 0 ? null : currentTopCutId();
         applyAiEpisodes(all, ep.ai ? ep.ai.model : 'LLM', false);
-        paintToon(i === 0 ? null : `ep${i}`);
+        paintToon(anchor);
+        if (i === 0 && !anchor) {
+          const first = document.querySelector('#ep0, #storytoon .episode');
+          if (first) first.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
         setAiProgress(true, i === 0 ? '1장 선공개 — 나머지 잔을 우리는 중' : `${ep.no} 도착`, `${i + 1} / ${total}`);
         if (i === 0) toast('1장 선공개 — 도사님이 나머지 잔을 우리고 있어요.');
       }
