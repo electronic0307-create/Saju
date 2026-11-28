@@ -621,7 +621,7 @@ export function buildStorytoon(chart, report, score, deep) {
           M(say.stress, 'tl'),
           D('지금 그 표정. 딱 거기야.', 'br')
         ],
-        sfx: { text: '쿠웅—', x: 16, y: 10, rot: -4, size: 24 }
+        sfx: { text: '쿠웅—', x: 62, y: 42, rot: -4, size: 24 }
       }),
       C({
         img: '20_mask_awaken', H: 'tall',
@@ -925,7 +925,7 @@ export function buildStorytoon(chart, report, score, deep) {
           M('진짜 효과 있어요?', 'br')
         ],
         card: { type: 'luck', luck },
-        sfx: { text: '반짝!', x: 14, y: 16, rot: -6, size: 20 }
+        sfx: { text: '반짝!', x: 68, y: 34, rot: -6, size: 20 }
       }),
       C({
         img: '36_health_routine', H: 'tall',
