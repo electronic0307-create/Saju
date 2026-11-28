@@ -233,7 +233,7 @@ function render() {
   /* 장편 스크롤 웹툰 */
   const st = buildStorytoon(c, r, score, deep);
   state.storytoon = st;
-  $('#storytoon').innerHTML = coverHtml(st) + st.episodes.map(episodeHtml).join('');
+  $('#storytoon').innerHTML = coverHtml(st) + st.episodes.map(episodeHtml).join('') + notebookHtml(st);
   $('#ep-nav').innerHTML = epNavHtml(st);
   bindEpisodeNav(st);
   bindChoices();
@@ -473,33 +473,24 @@ function episodeHtml(ep) {
 }
 
 function cutHtml(c) {
-  const overs = (c.overs || []).map((o, i) => { const pos = o.pos || ['tr', 'bl', 'tl', 'br'][i % 4];
-    return `<div class="over-bubble bub-${o.kind || 'say'} pos-${pos}">${escapeHtml(o.text)}</div>`; }).join('');
+  const sfx = c.sfx ? `<span class="sfx" style="left:${c.sfx.x}%;top:${c.sfx.y}%;transform:rotate(${c.sfx.rot}deg);font-size:${c.sfx.size}px">${escapeHtml(c.sfx.text)}</span>` : '';
   return `
+  ${c.narr.length ? `<div class="narr-bar${c.dark ? ' dark' : ''}"><p>${escapeHtml(c.narr[0])}</p></div>` : ''}
   <article class="cut" id="${c.id}" data-h="${c.H}">
-    <div class="cut-stage${c.img ? ' has-img' : ''}">
-      ${c.img ? `<img class="cut-img" src="${c.img}" alt="${escapeHtml(c.imgAlt || c.caption || '')}" loading="lazy" decoding="async" style="object-position:${c.imgPos}">` : c.art}
-      ${overs}
-      ${c.over ? `<div class="over-bubble bub-${c.over.kind || 'say'} pos-${c.over.pos || 'tr'}">${escapeHtml(c.over.text)}</div>` : ''}
-      ${c.sfx ? `<span class="sfx" style="left:${c.sfx.x}%;top:${c.sfx.y}%;transform:rotate(${c.sfx.rot}deg);font-size:${c.sfx.size}px">${escapeHtml(c.sfx.text)}</span>` : ''}
-      <span class="cut-no">${c.no}</span>
-      ${c.caption ? `<span class="cut-caption">${escapeHtml(c.caption)}</span>` : ''}
+    <div class="cut-stage has-img">
+      <img class="cut-img" src="${c.img}" alt="${escapeHtml(c.imgAlt || '')}" loading="lazy" decoding="async" style="object-position:${c.imgPos}">
+      ${c.bubbles.map(panelBubble).join('')}
+      ${sfx}
     </div>
-    <div class="cut-panel">
-      ${c.narr.length ? `<div class="narr">${c.narr.map(t => `<p>${escapeHtml(t)}</p>`).join('')}</div>` : ''}
-      ${c.bubbles.map(bubbleHtml).join('')}
-      ${c.card ? toonCardHtml(c.card) : ''}
-      ${c.choice ? choiceHtml(c.choice) : ''}
-      ${c.tip ? `<div class="dosa-tip"><span class="dt-label">도사님 한마디</span><p>“${escapeHtml(c.tip)}”</p></div>` : ''}
-      ${c.foot ? `<span class="cut-foot">${escapeHtml(c.foot)}</span>` : ''}
-    </div>
-  </article>`;
+  </article>
+  ${c.choice ? choiceHtml(c.choice) : ''}`;
 }
 
-function bubbleHtml(b) {
+function panelBubble(b) {
   const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : 'say';
   const who = b.who === '도사' ? 'dosa' : b.who === '나' ? 'me' : 'other';
-  return `<div class="bub bub-${kind} who-${who}"><span class="bub-who">${escapeHtml(b.who)}</span><p>${escapeHtml(b.text)}</p></div>`;
+  const label = kind === 'think' ? '' : `<span class="pb-who">${escapeHtml(b.who)}</span>`;
+  return `<div class="pb pb-${kind} who-${who} pos-${b.pos || 'tl'}">${label}<p>${escapeHtml(b.text)}</p></div>`;
 }
 
 /* ---------------- 인터랙티브 선택지 ---------------- */
@@ -690,6 +681,33 @@ function toonCardHtml(card) {
 }
 
 /* ---------------- 화별 이동 바 ---------------- */
+function notebookHtml(st) {
+  const groups = st.episodes.map(ep => {
+    const cards = ep.cuts.filter(c => c.card).map(c => toonCardHtml(c.card)).join('');
+    const notes = (ep.notes || []).map(n => `<li>${escapeHtml(n)}</li>`).join('');
+    if (!cards && !notes) return '';
+    return `<details class="nb-sec">
+      <summary>
+        <span class="nb-ep">${escapeHtml(ep.no === 'PROLOGUE' ? '프롤로그' : ep.no)}</span>
+        <b>${escapeHtml(ep.title)}</b>
+        <i>${notes ? '메모 ' : ''}${ep.cuts.length}컷</i>
+      </summary>
+      <div class="nb-body">
+        ${notes ? `<ul class="nb-notes">${notes}</ul>` : ''}
+        <div class="nb-cards">${cards}</div>
+      </div>
+    </details>`;
+  }).join('');
+  return `<section class="dosa-note" id="dosa-note">
+    <header class="note-head">
+      <span class="note-kicker">APPENDIX · 四柱手帖</span>
+      <h3>도사님의 요약 수첩</h3>
+      <p>본편에서 말로 지나간 스펙만 표로 모았습니다. 읽는 동안엔 펼 필요 없어요.</p>
+    </header>
+    ${groups}
+  </section>`;
+}
+
 function epNavHtml(st) {
   const shortNo = (ep) => ep.no === 'PROLOGUE' ? 'P' : ep.no.replace(/[^0-9]/g, '') || '+';
   const label = (ep) => ep.no === 'PROLOGUE' ? '프롤로그' : (ep.label.replace(/^\d화\s*/, '') || ep.no);

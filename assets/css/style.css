@@ -858,7 +858,7 @@ body.unlocked .locked .content { max-height: none; overflow: visible; }
 .cut-stage { position: relative; overflow: hidden; background: #05070C; }
 .cut[data-h="tall"] .cut-stage { aspect-ratio: 400 / 460; }
 .cut[data-h="mid"] .cut-stage { aspect-ratio: 400 / 340; }
-.cut[data-h="wide"] .cut-stage { aspect-ratio: 400 / 250; }
+.cut[data-h="wide"] .cut-stage { aspect-ratio: 400 / 300; }
 .cut-stage .toon-svg { width: 100%; height: 100%; display: block; }
 .cut-stage::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -1188,4 +1188,143 @@ body.unlocked .locked .content { max-height: none; overflow: visible; }
   .ch-opt { flex-direction: row; justify-content: flex-start; padding: 12px 14px; gap: 10px; }
   .ch-q { font-size: 17px; }
   .ch-figure img { height: 150px; }
+}
+
+/* ============================================================
+   v6 — 진짜 웹툰 패널 (컷 안 말풍선 · 내레이션 바 · 요약 수첩)
+   ============================================================ */
+
+/* 화 안의 컷은 여백 없이 이어 붙인다 */
+#storytoon .episode { padding-bottom: 6px; }
+#storytoon .cut { margin: 0; }
+#storytoon .cut .cut-stage { display: block; }
+#storytoon .cut-stage::after { box-shadow: inset 0 0 46px 8px rgba(4, 6, 10, .5); }
+
+/* 내레이션 바 — 컷 위에 얇게 깔리는 만화 자막 */
+.narr-bar {
+  background: #F2ECDD; color: #17191E;
+  padding: 9px 14px;
+  margin: 10px 0 0;
+  border-radius: 2px;
+}
+.narr-bar p {
+  margin: 0; font-size: 12.5px; line-height: 1.5; font-weight: 600;
+  letter-spacing: -.01em; word-break: keep-all;
+}
+.narr-bar + .cut .cut-stage { margin-top: 2px; }
+.narr-bar.dark { background: #14171E; color: #F1E4C4; border-left: 3px solid var(--gold); }
+.narr-bar.dark p { font-weight: 700; letter-spacing: .01em; }
+
+/* 컷 안 말풍선 */
+.pb {
+  --pb-bg: #F7F2E5;
+  position: absolute; z-index: 4; max-width: 64%;
+  padding: 9px 13px 10px; border-radius: 15px;
+  background: var(--pb-bg); color: #171A20;
+  font-size: 12.5px; line-height: 1.5; font-weight: 500;
+  letter-spacing: -.012em; word-break: keep-all;
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .16);
+}
+.pb p { margin: 0; }
+.pb-who { display: block; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; color: #6E5F3D; margin-bottom: 2px; opacity: .85; }
+.pb.pos-tl { left: 12px; top: 12px; }
+.pb.pos-tr { right: 12px; top: 12px; }
+.pb.pos-bl { left: 12px; bottom: 14px; }
+.pb.pos-br { right: 12px; bottom: 14px; }
+.pb.pos-tc { left: 50%; transform: translateX(-50%); top: 12px; }
+.pb.pos-bc { left: 50%; transform: translateX(-50%); bottom: 14px; }
+
+/* 꼬리 */
+.pb-say::after {
+  content: ''; position: absolute; width: 0; height: 0;
+  border: 8px solid transparent;
+}
+.pb-say.pos-tl::after, .pb-say.pos-tr::after { bottom: -15px; border-top-color: var(--pb-bg); }
+.pb-say.pos-tl::after { left: 24px; }
+.pb-say.pos-tr::after { right: 24px; }
+.pb-say.pos-bl::after, .pb-say.pos-br::after { top: -15px; border-bottom-color: var(--pb-bg); }
+.pb-say.pos-bl::after { left: 24px; }
+.pb-say.pos-br::after { right: 24px; }
+
+/* 화자별 색 */
+.who-dosa { --pb-bg: #CFDCF3; }
+.who-dosa .pb-who { color: #3F5280; }
+.who-me { --pb-bg: #F1DDAE; }
+.who-me .pb-who { color: #7A5B18; }
+.who-other { --pb-bg: #EFD3D8; }
+.who-other .pb-who { color: #7E4A55; }
+
+/* 속마음 — 점선, 어둡게 */
+.pb-think {
+  --pb-bg: rgba(11, 14, 22, .82);
+  background: var(--pb-bg); color: #E3DFD4; font-style: italic;
+  border: 1.5px dashed rgba(226, 220, 204, .5);
+  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, .9); backdrop-filter: blur(3px);
+}
+.pb-think::after { display: none; }
+.pb-think::before {
+  content: '···'; position: absolute; left: 16px; bottom: -14px;
+  font-style: normal; font-size: 12px; letter-spacing: 2px; color: rgba(226, 220, 204, .55);
+}
+.pb-think.pos-bc::before, .pb-think.pos-br::before, .pb-think.pos-bl::before {
+  bottom: auto; top: -16px;
+}
+
+/* 외침 */
+.pb-shout {
+  --pb-bg: linear-gradient(135deg, #F8E6B6, #DFB569);
+  background: var(--pb-bg); color: #241A05; font-weight: 800;
+  text-align: center; border: 1px solid #F8E6B6;
+}
+.pb-shout::after { display: none; }
+
+/* 효과음 — 큼직하게 */
+.sfx {
+  position: absolute; z-index: 5; pointer-events: none;
+  font-family: var(--serif); font-weight: 900; color: #FFF4D4;
+  letter-spacing: -.01em; line-height: 1;
+  text-shadow: 0 0 20px rgba(240, 200, 120, .85),
+    3px 3px 0 #07080c, -2px 2px 0 #07080c, 2px -2px 0 #07080c, -2px -2px 0 #07080c;
+}
+
+/* 선택지 — 만화 사이에 끼는 인터랙션 패널 */
+#storytoon .choice-card { margin: 14px 12px 20px; }
+
+/* ---------- 요약 수첩 (부록) ---------- */
+.dosa-note { padding: 34px 16px 44px; border-top: 1px solid rgba(255, 255, 255, .07); margin-top: 18px; }
+.note-head { text-align: center; margin-bottom: 20px; }
+.note-kicker { font-size: 9.5px; letter-spacing: .3em; color: var(--gold); }
+.note-head h3 { font-family: var(--serif); font-size: 23px; margin: 9px 0 7px; letter-spacing: -.02em; }
+.note-head p { font-size: 12px; line-height: 1.7; color: var(--muted); margin: 0; }
+.nb-sec {
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px;
+  background: rgba(255, 255, 255, .022); margin-bottom: 9px; overflow: hidden;
+}
+.nb-sec[open] { border-color: rgba(217, 179, 108, .28); background: rgba(217, 179, 108, .04); }
+.nb-sec summary {
+  display: flex; align-items: center; gap: 9px; padding: 13px 14px;
+  cursor: pointer; list-style: none; font-size: 13px;
+}
+.nb-sec summary::-webkit-details-marker { display: none; }
+.nb-sec summary::after { content: '+'; margin-left: 8px; color: var(--gold); font-size: 15px; line-height: 1; }
+.nb-sec[open] summary::after { content: '−'; }
+.nb-ep { font-size: 9.5px; letter-spacing: .1em; color: var(--gold); white-space: nowrap; }
+.nb-sec summary b { font-weight: 600; color: #E8E4DB; letter-spacing: -.01em; }
+.nb-sec summary i { margin-left: auto; font-style: normal; font-size: 10px; color: var(--muted-2); white-space: nowrap; }
+.nb-body { padding: 2px 14px 14px; }
+.nb-notes { margin: 0 0 12px; padding-left: 15px; }
+.nb-notes li { font-size: 12px; line-height: 1.78; color: #C6C3BC; word-break: keep-all; }
+.nb-cards { display: grid; gap: 10px; }
+.nb-cards .info-card { margin: 0; }
+
+@media (min-width: 760px) {
+  .pb { font-size: 14.5px; max-width: 56%; padding: 11px 16px 12px; }
+  .pb-who { font-size: 9.5px; }
+  .narr-bar { padding: 11px 18px; }
+  .narr-bar p { font-size: 14px; }
+}
+@media (max-width: 420px) {
+  .pb { font-size: 13px; max-width: 68%; padding: 9px 12px 10px; }
+  .narr-bar p { font-size: 12.5px; }
+  .dosa-note { padding: 28px 12px 38px; }
 }

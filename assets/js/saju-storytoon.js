@@ -290,27 +290,21 @@ export function buildStorytoon(chart, report, score, deep) {
   const C = (o) => {
     cutNo += 1;
     const no = String(cutNo).padStart(2, '0');
-    const H = o.H || 'tall';
-    const art = o.img ? '' : buildArt(o.scene, {
-      uid: `k${no}`, el: o.el || dayEl, animal: o.animal || branch.animal,
-      H: H === 'wide' ? 250 : H === 'mid' ? 340 : 460,
-      expr: o.expr || 'neutral', gz: o.gz || '', partnerEl: o.partnerEl,
-      partnerAnimal: o.partnerAnimal, seed: o.seed, tone: o.tone
-    });
     return {
       id: `cut-${no}`, no, badge: o.badge || '', caption: o.caption || '',
-      H, art, img: o.img ? IMG + o.img + '.webp' : '', imgPos: o.imgPos || '50% 36%',
-      imgAlt: o.imgAlt || '', narr: (o.narr || []).filter(Boolean), bubbles: o.bubbles || [],
-      overs: o.overs || [], sfx: o.sfx || null, card: o.card || null,
-      tip: o.tip || '', foot: o.foot || '', over: o.over || null, choice: o.choice || null
+      H: o.H || 'tall', img: IMG + o.img + '.webp', imgPos: o.imgPos || '50% 40%',
+      imgAlt: o.imgAlt || o.caption || '', narr: (o.narr || []).filter(Boolean).slice(0, 1), dark: !!o.dark,
+      bubbles: (o.bubbles || []).slice(0, 3), sfx: o.sfx || null,
+      card: o.card || null, choice: o.choice || null
     };
   };
 
-  const D = (text) => ({ who: '도사', kind: 'say', text });
-  const M = (text) => ({ who: '나', kind: 'say', text });
-  const T = (text) => ({ who: '나', kind: 'think', text });
-  const O = (who, text) => ({ who, kind: 'say', text });
-  const CALL = (text) => ({ who: '도사', kind: 'shout', text });
+  /* 말풍선 — 컷 안쪽 네 모서리에 붙는다 */
+  const D = (text, pos = 'tl') => ({ who: '도사', kind: 'say', text, pos });
+  const M = (text, pos = 'br') => ({ who: '나', kind: 'say', text, pos });
+  const T = (text, pos = 'bc') => ({ who: '나', kind: 'think', text, pos });
+  const O = (who, text, pos = 'tl') => ({ who, kind: 'say', text, pos });
+  const CALL = (text, pos = 'tc') => ({ who: '도사', kind: 'shout', text, pos });
 
   /* ==========================================================
      인터랙티브 선택지 3종 — 사주 데이터로 답이 갈린다
@@ -510,82 +504,64 @@ export function buildStorytoon(chart, report, score, deep) {
   /* ==========================================================
      프롤로그 — 태어난 날의 기록
      ========================================================== */
+  const pillarTxt = chart.pillars.map(p => p.unknown ? '??' : p.gan + p.zhi).join(' ');
   const prologue = {
     id: 'ep0', label: '프롤로그', no: 'PROLOGUE', title: '태어난 날의 기록',
     sub: `${meta.solar.replace(/-/g, '.')} ${meta.timeKnown ? meta.solarTime : '(시간 모름)'} · ${meta.city}`,
-    tone: dayEl, cuts: [
+    tone: dayEl,
+    notes: [
+      `원국 — ${chart.pillars.map(p => p.unknown ? '시주 ?' : `${p.pos} ${p.gan}${p.zhi}(${p.ganKor}${p.zhiKor})`).join(' · ')}`,
+      `일간 ${chart.dayGan}(${GAN_KOR[chart.dayGan]}) — ${stem.image}`,
+      `일지 ${chart.dayZhi}(${branch.animal}) — ${branch.traits}`,
+      `오행 ${['목', '화', '토', '금', '수'].map(k => `${k}${cnt[k]}`).join(' · ')} · ${chart.ohaeng.strongest} 과다 · ${chart.ohaeng.weakest} 부족`
+    ],
+    cuts: [
       C({
-        scene: 'birth', img: '01_prologue_birth', imgPos: '50% 44%', H: 'tall', expr: 'closed',
-        badge: 'PROLOGUE · 01', caption: `${SEASON[chart.pillars[1].zhi]}의 ${meta.city}`,
-        imgAlt: '별빛 아래 운명의 실이 이어지는 탄생 장면',
-        sfx: { text: '찰칵', x: 14, y: 16, rot: -8, size: 20 },
-        narr: [
-          `${meta.solar.replace(/-/g, '.')} ${meta.timeKnown ? `${sijin}시` : '(시간은 모름)'}. ${SEASON[chart.pillars[1].zhi]}의 ${meta.city}.`,
-          `그날 태어난 아이가 있었다. 이름은 ${name}.`
-        ],
-        overs: [D('이봐. 여덟 글자 좀 볼까?')],
+        img: '01_prologue_birth', imgPos: '50% 44%', H: 'tall',
+        badge: 'PROLOGUE · 01', imgAlt: '별빛 아래 운명의 실이 이어지는 탄생 장면',
+        narr: [`${meta.solar.replace(/-/g, '.')} · ${meta.city} · ${SEASON[chart.pillars[1].zhi]}`],
         bubbles: [
-          D('태어난 순간의 하늘을 여덟 글자로 옮기면, 그 사람의 서른 해가 거기 적혀 있다는 말이 있지.'),
-          M('…서른 해요?'),
-          D('사주. 네 개의 기둥, 여덟 개의 글자. 오늘 그걸 읽을 거야.')
+          D('태어난 순간의 하늘. 여덟 글자로 옮기면, 서른 해가 거기 적혀 있어.', 'tl'),
+          M('…서른 해요?', 'br')
         ],
-        foot: `#${meta.solar.replace(/-/g, '')} · #${meta.city} · #${SEASON[chart.pillars[1].zhi]}`
+        sfx: { text: '찰칵', x: 74, y: 14, rot: -8, size: 22 }
       }),
       C({
-        scene: 'pillars', H: 'wide', badge: 'PROLOGUE · 02',
-        caption: `년 ${chart.pillars[0].gan}${chart.pillars[0].zhi} · 월 ${chart.pillars[1].gan}${chart.pillars[1].zhi} · 일 ${chart.pillars[2].gan}${chart.pillars[2].zhi}${meta.timeKnown ? ` · 시 ${chart.pillars[3].gan}${chart.pillars[3].zhi}` : ''}`,
-        gz: chart.pillars.map(p => p.unknown ? '??' : p.gan + p.zhi),
-        narr: [`하늘에 새겨진 글자는 이렇게 앉았다. ${chart.pillars.map(p => p.unknown ? '시주(시간 모름)' : `${p.pos}주 ${p.gan}${p.zhi}(${p.ganKor}${p.zhiKor})`).join(', ')}.`],
+        img: '15_prologue_pillars', H: 'wide', imgPos: '50% 22%',
+        badge: 'PROLOGUE · 02', imgAlt: '사주팔자 여덟 글자가 빛나는 고서',
+        narr: ['네 기둥, 여덟 글자 — 이게 네 원국이야.'],
         bubbles: [
-          D('자, 이게 네 원국이야. 기둥이 넷, 글자가 여덟. 그래서 사주팔자.'),
-          M('글자가… 딱 여덟 개예요?'),
-          D(`그래. 오행은 ${ohaengTxt} — ${josa(chart.ohaeng.strongest, '이가')} 넘치고 ${josa(chart.ohaeng.weakest, '이가')} 모자라. 이 여덟 글자가 네 인생 대본이야.`),
-          O('친구', '야, 너 거기서 뭐 해? 사주 본다고?'),
-          M('닥쳐. 지금 운명 상담 중이야.')
-        ],
-        foot: `#${chart.ilju} 일주 · #${chart.ohaeng.strongest} 과다 · #${chart.ohaeng.weakest} 부족`
+          D(pillarTxt, 'tl'),
+          O('친구', '야, 또 사주 봐?', 'br')
+        ]
       }),
       C({
-        scene: 'cover', img: '02_dosa_intro', imgPos: '50% 30%', H: 'tall', expr: 'smug',
-        badge: 'PROLOGUE · 03', caption: '사주 도사 · 부채 한 번에 인생 한 줄',
-        imgAlt: '부채를 펴고 의미심장하게 웃는 현대 사주 도사',
-        narr: ['도사가 부채를 탁 펼쳤다. 바람은 안 일었는데, 등골은 왜 서늘했을까.'],
-        overs: [D('네 사주, 내가 다 봤다.')],
+        img: '02_dosa_intro', imgPos: '50% 30%', H: 'tall',
+        badge: 'PROLOGUE · 03', imgAlt: '부채를 펴고 의미심장하게 웃는 현대 사주 도사',
+        narr: ['사주 도사 · 부채 한 번에 인생 한 줄'],
         bubbles: [
-          D('미리 말해두지. 나는 맞는 말만 해. 기분 좋으라고 하는 말은 안 해.'),
-          M('그럼 돈은 따로 안 받으시죠?'),
-          D('…너 영악하네. 좋아, 그걸로 시작하지.')
+          D('나는 맞는 말만 해. 기분 좋으라고 하는 말은 안 해.', 'tl'),
+          M('돈은 안 받으시죠?', 'br')
         ],
-        foot: '#사주도사 · #팩폭주의 · #각오하세요'
+        sfx: { text: '스윽', x: 12, y: 18, rot: -8, size: 20 }
       }),
       C({
-        scene: 'cover', H: 'tall', expr: 'determined', badge: 'PROLOGUE · 04',
-        caption: `${chart.ilju} 일주 · ${stem.short} · ${branch.animal}`,
-        sfx: { text: '웅—', x: 14, y: 28, rot: -6, size: 26 },
-        narr: [
-          `중심은 ${chart.dayGan}(${GAN_KOR[chart.dayGan]}) — ${stem.image}. ${ilju.line}`,
-          `발밑에는 ${branch.animal}(${chart.dayZhi})의 자리. ${branch.traits}.`
-        ],
+        img: '16_prologue_crossroad', H: 'tall',
+        badge: 'PROLOGUE · 04', imgAlt: '별이 쏟아지는 밤, 갈림길 앞에 선 주인공',
+        narr: [`${chart.ilju} 일주 · ${stem.short} × ${branch.animal}`],
         bubbles: [
-          D(`${branch.animal}의 날에 ${josa(stem.short, '을를')} 받았어. 첫 장면부터 이 말이지.`),
-          M('그… 좋은 말이죠?'),
-          D('좋은 말 반, 조심하라는 말 반.'),
-          T('(왜 반씩이야.)')
-        ],
-        foot: `#${stem.short} · #${branch.animal}의 날 · #${dayEl}`
+          D(`${branch.animal}의 날에 ${josa(stem.short, '을를')} 받았어. 좋은 말 반, 조심하라는 말 반.`, 'tl'),
+          T('(왜 반씩이야.)', 'br')
+        ]
       }),
       C({
-        scene: 'window', H: 'wide', expr: 'closed', badge: 'PROLOGUE · 05',
-        caption: '이야기를 읽는 방법',
-        narr: ['각 장면의 네모 칸은 도사님의 해설, 꼬리 달린 말풍선은 인물의 대사, 점선 말풍선은 아무도 못 듣는 속마음.'],
+        img: '17_prologue_reading', H: 'wide', imgPos: '50% 48%',
+        badge: 'PROLOGUE · 05', imgAlt: '촛불 아래 마주 앉은 도사와 주인공',
+        narr: ['읽는 법 — 네모는 해설, 말풍선은 대사, 점선은 속마음.'],
         bubbles: [
-          D('읽는 법은 간단해. 네모 칸은 내 해설, 말풍선은 대사, 점선은 속마음.'),
-          M('그럼 제 속마음도 다 보이는 거네요.'),
-          D('당연하지. 그게 재밌는 거야.'),
-          D('그리고 중간중간 네가 직접 고르는 자리가 나와. 결말은 아직 안 정해졌어.')
-        ],
-        tip: '네가 주인공이야. 선택은 네가 하고, 해석은 내가 해준다. 공평하지?',
-        foot: '#총 7화 · 선택지 3개 · 정주행'
+          D('그리고 중간에 네가 고르는 자리가 나온다. 결말은 아직 안 정해졌어.', 'tl'),
+          M('제 속마음도 다 보여요?', 'br')
+        ]
       })
     ],
     end: { label: '프롤로그 끝', line: '이제, 두 개의 얼굴을 꺼낼 차례다.', next: '제1화 · 가면 뒤의 진짜 나' }
@@ -598,96 +574,75 @@ export function buildStorytoon(chart, report, score, deep) {
   const ep1 = {
     id: 'ep1', label: '1화 성격', no: '제1화', title: '가면 뒤의 진짜 나',
     sub: '겉인상 · 속마음 · 급소 · 무기와 독',
-    tone: dayEl, cuts: [
+    tone: dayEl,
+    notes: [
+      `주도 십성 — ${dominant} ${sc[dominant] || 0}개 · ${strengthLabel}`,
+      `겉말 — ${mask.out}`,
+      `속마음 — ${mask.in.replace(/[()]/g, '')}`,
+      `돌파 방식 — ${(ILGAN_DEEP[chart.dayGan] || {}).break || stem.blind}`,
+      `무기 — ${ss.cheat || '한 우물'} / 독 — ${ss.poison || '과해지면 독'}`
+    ],
+    cuts: [
       C({
-        scene: 'mirror', img: '03_mask_mirror', imgPos: '50% 34%', H: 'tall', expr: 'smug',
-        badge: '제1화 · 01', caption: `겉으로 보이는 인상 · ${chart.pillars[2].ganKor} 일간 · ${chart.pillars[2].zhiKor} 일지`,
-        imgAlt: '거울 속 차분한 모습과 뒤에서 머리를 싸매는 반전 장면',
-        sfx: { text: '스윽', x: 10, y: 20, rot: -8, size: 20 },
-        narr: [p[0].paras[0]],
+        img: '03_mask_mirror', imgPos: '50% 34%', H: 'tall',
+        badge: '제1화 · 01', imgAlt: '거울 속 차분한 모습과 뒤에서 머리를 싸매는 반전 장면',
+        narr: ['문 닫으면, 다른 사람.'],
         bubbles: [
-          M(mask.out),
-          D('거울 앞에서만 그 얼굴이지?'),
-          M('…네?'),
-          D('문 닫으면 다르잖아. 사람들은 그거 모르고.'),
-          T(say.inner)
+          M(mask.out, 'tl'),
+          D('거울 앞에서만 그 얼굴이지?', 'tr'),
+          T(mask.in, 'br')
         ],
-        foot: `#${chart.dayGan}(${GAN_KOR[chart.dayGan]}) · #${branch.animal}`
+        sfx: { text: '스윽', x: 10, y: 22, rot: -8, size: 18 }
       }),
       C({
-        scene: 'crowd', H: 'mid', expr: 'neutral', badge: '제1화 · 02',
-        caption: '사람들이 기억하는 나',
-        narr: [p[0].paras[1]],
+        img: '18_mask_crowd', H: 'mid',
+        badge: '제1화 · 02', imgAlt: '사람들 사이에서 웃고 있는 주인공',
+        narr: ['사람들이 기억하는 나'],
         bubbles: [
-          O('친구', '너 처음 볼 땐 되게 조용해 보였는데, 친해지니까 완전 다르더라?'),
-          M('…그거 칭찬이야?'),
-          D('칭찬이지. 근데 그게 네 손해야.'),
-          M('칭찬이라며요.')
-        ],
-        tip: p[0].tip,
-        foot: `#첫인상 · #${branch.animal}의 날`
+          O('친구', '처음엔 조용하더니, 친해지니까 완전 다르네?', 'tl'),
+          D('칭찬인데, 손해야.', 'br')
+        ]
       }),
       C({
-        scene: 'room', H: 'tall', expr: 'sad', badge: '제1화 · 03',
-        caption: `진짜 속마음 · ${dominant} ${sc[dominant] || 0}개`,
-        sfx: { text: '…', x: 80, y: 12, rot: 0, size: 34 },
-        narr: [p[1].paras[1]],
+        img: '19_mask_room', H: 'tall',
+        badge: '제1화 · 03', imgAlt: '어두운 방에서 휴대폰을 보는 주인공',
+        narr: [`진짜 속마음 — ${dominant} ${sc[dominant] || 0}개`],
         bubbles: [
-          T(mask.in),
-          D(`${dominant} ${sc[dominant] || 0}개. 이게 네 주 무대야.`),
-          M('그게… 좋은 거예요?'),
-          D('무대가 넓으면 관객도 많아. 대신 실수도 다 보여.'),
-          M('그럼 안 좋은 거네요.'),
-          D('아니. 그걸 어떻게 쓰느냐가 전부야.')
+          D(`${dominant} ${sc[dominant] || 0}개. 이게 네 주 무대야. 넓으면 실수도 다 보여.`, 'tl'),
+          M('그럼 안 좋은 거네요.', 'br')
         ],
-        tip: p[1].tip,
-        foot: `#${dominant} ${sc[dominant] || 0}개 · #${strengthLabel}`
+        sfx: { text: '…', x: 82, y: 10, rot: 0, size: 34 }
       }),
       C({
-        scene: 'storm', img: '04_storm_crisis', imgPos: '50% 30%', H: 'tall', expr: 'shock',
-        badge: '제1화 · 04', caption: `스트레스 급소 · ${strengthLabel} ${flowPct || ''}`,
-        imgAlt: '폭풍과 번개 속에서 흔들리는 주인공',
-        sfx: { text: '쿠웅—', x: 16, y: 10, rot: -4, size: 22 },
-        narr: [p[2].paras[0]],
-        overs: [D('바로 그 순간이 급소야.')],
+        img: '04_storm_crisis', imgPos: '50% 30%', H: 'tall',
+        badge: '제1화 · 04', imgAlt: '폭풍과 번개 속에서 흔들리는 주인공', dark: true,
+        narr: [`급소 — ${strengthLabel} ${flowPct || ''}`.trim()],
         bubbles: [
-          M(say.stress),
-          D('지금 그 표정. 그게 네 급소야.'),
-          M('어떻게 아셨어요;;'),
-          D('네 사주에 그렇게 적혀 있는데.'),
-          T('(아 진짜 맞는데…)')
+          M(say.stress, 'tl'),
+          D('지금 그 표정. 딱 거기야.', 'br')
         ],
-        tip: p[2].tip,
-        foot: `#급소 · #${dominant}`
+        sfx: { text: '쿠웅—', x: 16, y: 10, rot: -4, size: 24 }
       }),
       C({
-        scene: 'weapon', H: 'tall', expr: 'determined', badge: '제1화 · 05',
-        caption: `위기 돌파 패턴 · ${strengthTxt}`,
-        sfx: { text: '번쩍!', x: 74, y: 22, rot: 6, size: 22 },
-        narr: [p[3].paras[1]],
+        img: '20_mask_awaken', H: 'tall',
+        badge: '제1화 · 05', imgAlt: '금빛으로 빛나는 눈, 각성하는 주인공',
+        narr: ['무너지면, 넌 이렇게 일어나.'],
         bubbles: [
-          D(`무너지면 넌 이렇게 일어나. ${(ILGAN_DEEP[chart.dayGan] || {}).break || stem.blind}`),
-          M('…무섭게 왜 이렇게 정확해요.'),
-          D('정확한 게 내 직업이야.'),
-          M(say.rise)
+          D('무너지면 넌 판을 옮겨. 그게 네 돌파야.', 'tl'),
+          M(say.rise, 'br')
         ],
-        tip: p[3].tip,
-        foot: `#돌파 · #${cur.sipsung} 대운`
+        sfx: { text: '번쩍!', x: 70, y: 20, rot: 6, size: 24 }
       }),
       C({
-        scene: 'split', H: 'tall', expr: 'smug', badge: '제1화 · 06',
-        caption: '치트키와 독 — 같은 뿌리에서 나온 무기와 약점',
-        narr: [p[4].paras[0], p[4].paras[1]],
+        img: '21_mask_weapon_poison', H: 'tall',
+        badge: '제1화 · 06', imgAlt: '한쪽은 금빛, 한쪽은 독기로 갈라진 주인공',
+        narr: ['무기와 독은 같은 뿌리에서 나온다.'],
         bubbles: [
-          D('무기와 독은 같은 뿌리에서 나와. 네 무기는 네가 제일 잘하는 그거야.'),
-          M('그게 왜 독이 돼요?'),
-          D('과해지면 독이 돼. 사람은 자기 무기를 반만 못 써.'),
-          M('그럼 반만 쓰면 되잖아요.'),
-          D('그게 세상에서 제일 어려운 일이지.')
+          D('네 무기는, 네가 제일 잘하는 그거야.', 'tl'),
+          M('그게 왜 독이 돼요?', 'br'),
+          D('과해지면.', 'bl')
         ],
-        tip: p[4].tip,
-        card: { type: 'diagnosis' },
-        foot: '#치트키 ↔ #독'
+        card: { type: 'diagnosis' }
       })
     ],
     choice: q1,
@@ -702,101 +657,78 @@ export function buildStorytoon(chart, report, score, deep) {
   const ep2 = {
     id: 'ep2', label: '2화 연애', no: '제2화', title: '인연의 실타래',
     sub: '연애 스타일 · 운명의 짝 · 무의식 패턴 · 결혼 타이밍',
-    tone: '화', cuts: [
+    tone: '화',
+    notes: [
+      `연애 온도 — ${say.love}`,
+      `배우자성 ${spouseCnt}개 · ${loveLabel} · 결 ${spouseEl}`,
+      `결혼 문 — ${timingYears.slice(0, 3).map(t => `${t.year}(${t.gz})`).join(' · ') || '대운 흐름 기준'}`,
+      `반복 패턴 — ${mask.in.replace(/[()]/g, '')}`
+    ],
+    cuts: [
       C({
-        scene: 'meet', img: '05_love_destiny', imgPos: '50% 42%', H: 'tall', expr: 'smile',
-        partnerEl: spouseEl, partnerAnimal, badge: '제2화 · 01',
-        caption: `연애 스타일 · 일지 ${chart.dayZhi} · 배우자성 ${spouseCnt}개`,
-        imgAlt: '노을 카페에서 마주 앉은 두 사람과 붉은 인연의 실',
-        sfx: { text: '두근…', x: 78, y: 10, rot: 6, size: 22 },
-        narr: [L[0].paras[1]],
-        overs: [T('두근…')],
+        img: '05_love_destiny', imgPos: '50% 42%', H: 'tall',
+        badge: '제2화 · 01', imgAlt: '노을 카페에서 마주 앉은 두 사람과 붉은 인연의 실',
+        narr: [`배우자성 ${spouseCnt}개 · ${loveLabel}`],
         bubbles: [
-          M(say.love),
-          D('이 사주의 연애는 속도보다 타이밍이야.'),
-          O('상대', '저번에 말한 거… 아직 생각 중이야?'),
-          M('…아, 네.'),
-          T('(이 타이밍에 왜 이 말이 생각나지.)')
+          M(say.love, 'tl'),
+          D('이 사주의 연애는 속도보다 타이밍이야.', 'br')
         ],
-        tip: L[0].tip,
-        foot: `#${branch.animal}의 사랑 · #배우자성 ${spouseCnt}개`
+        sfx: { text: '두근…', x: 78, y: 12, rot: 6, size: 20 }
       }),
       C({
-        scene: 'silhouette', H: 'tall', partnerEl: spouseEl, partnerAnimal, badge: '제2화 · 02',
-        caption: `끌리는 상대 · 배우자성 오행 ${spouseEl}`,
-        narr: [L[1].paras[1]],
+        img: '22_love_silhouette', H: 'tall',
+        badge: '제2화 · 02', imgAlt: '노을을 등진 여자의 실루엣과 붉은 실',
+        narr: [`끌리는 상대 — ${EL_NAME[spouseEl]}의 결`],
         bubbles: [
-          D(`${EL_NAME[spouseEl]}의 결을 가진 사람. 첫눈에 알아볼 거야.`),
-          M('그럼 그 사람이 어디 있나요?'),
-          D('그건 내가 알려줄 수 없어. 대신 알아보는 법은 알려줄 수 있지.'),
-          M('…그게 더 필요해요.')
-        ],
-        tip: L[1].tip,
-        foot: `#${spouseEl} 기운 · #설렘`
+          D(`${EL_NAME[spouseEl]}의 결을 가진 사람. 첫눈에 알아볼 거야.`, 'tl'),
+          M('어디서 알아봐요?', 'br')
+        ]
       }),
       C({
-        scene: 'profile', H: 'tall', partnerEl: spouseEl, partnerAnimal, badge: '제2화 · 03',
-        caption: '운명의 짝 프로필',
-        narr: [`배우자 자리는 ${spouseEl}의 결. 도사가 그려 본 그 사람의 윤곽은 이렇다 — 외형이 아니라 결을 봐야 한다.`],
+        img: '23_love_profile', H: 'tall',
+        badge: '제2화 · 03', imgAlt: '창가에 앉은 여자의 따뜻한 클로즈업',
+        narr: ['운명의 짝 — 외형이 아니라 결.'],
         bubbles: [
-          D('외형이 아니라 결을 봐. 결이 맞으면 오래가.'),
-          T('(이 사람… 어디서 본 것 같은데.)'),
-          M('혹시… 이름이 뭐예요?'),
-          D('그건 네가 찾아. 내가 다 해주면 내가 연애하지.')
+          D('결이 맞으면 오래가.', 'tl'),
+          M('이름은요?', 'br'),
+          D('그건 네가 찾아.', 'bl')
         ],
-        card: { type: 'spouse', spouse: sp, el: spouseEl },
-        foot: `#운명의짝 · #${spouseEl}`
+        card: { type: 'spouse', spouse: sp, el: spouseEl }
       }),
       C({
-        scene: 'thread', img: '06_love_tangle', imgPos: '50% 30%', H: 'tall', expr: 'sad',
-        badge: '제2화 · 04', caption: `무의식 패턴 · ${dominant} ${sc[dominant] || 0}개`,
-        imgAlt: '엇갈린 두 사람에게 얽힌 붉은 실',
-        sfx: { text: '타래…', x: 70, y: 14, rot: -6, size: 18 },
-        narr: [L[2].paras[1]],
-        overs: [D('그게 네 반복 패턴이야.')],
+        img: '06_love_tangle', imgPos: '50% 30%', H: 'tall',
+        badge: '제2화 · 04', imgAlt: '엇갈린 두 사람에게 얽힌 붉은 실',
+        narr: ['반복 패턴'],
         bubbles: [
-          O('상대', '너는 왜 항상 괜찮대?'),
-          M('…괜찮으니까.'),
-          T('(전혀 안 괜찮은데.)'),
-          D('괜찮은 척하고, 상대는 모르고, 너는 지쳐. 이게 네 반복 패턴이야.')
+          O('상대', '너는 왜 항상 괜찮대?', 'tl'),
+          M('…괜찮으니까.', 'br'),
+          T('(전혀.)', 'bc')
         ],
-        tip: L[2].tip,
-        foot: `#반복되는패턴 · #${dominant}`
+        sfx: { text: '타래…', x: 70, y: 14, rot: -6, size: 18 }
       }),
       C({
-        scene: 'bond', H: 'mid', expr: 'smile', partnerEl: SAENG[dayEl], badge: '제2화 · 05',
-        caption: '찰떡궁합 — 어떤 사람과 잘 맞나',
-        narr: [L[3].paras[0]],
+        img: '24_love_bond', H: 'mid',
+        badge: '제2화 · 05', imgAlt: '카페에서 마주 보고 웃는 두 사람',
+        narr: ['찰떡궁합 — 애쓰지 않아도 채워지는 사람'],
         bubbles: [
-          D('궁합은 점수보다 역할이야.'),
-          O('친구', '야, 그 사람이랑 진짜 잘 맞는 것 같지 않아?'),
-          M('그… 그런가.'),
-          D(`특히 ${STEMS_BY_EL[PRODUCER[dayEl]].join('·')} 일간. 네가 애쓰지 않아도 기운이 채워지는 상대야.`)
+          D('궁합은 점수가 아니라 역할이야.', 'tl'),
+          O('친구', '요즘 웃는 일 많더라?', 'br')
         ],
-        tip: L[3].tip,
-        card: { type: 'chips', partnerStems: deep.partnerStems, spouseEl, loveStar, noble },
-        foot: `#찰떡궁합 · #${deep.partnerStems.join(' ')}`
+        card: { type: 'chips', partnerStems: deep.partnerStems, spouseEl, loveStar, noble }
       }),
       C({
-        scene: 'gate', H: 'tall', expr: 'wink', badge: '제2화 · 06',
-        caption: '결혼·장기 연애 타이밍',
-        sfx: { text: '찰칵', x: 80, y: 18, rot: 8, size: 20 },
-        narr: [L[4].paras[0]],
+        img: '25_love_future', H: 'tall',
+        badge: '제2화 · 06', imgAlt: '벚꽃길을 함께 걷는 두 사람의 뒷모습',
+        narr: [`결혼·장기연애 문 — ${timingYears.slice(0, 3).map(t => `${t.year}년`).join(' · ') || '대운 흐름'}`],
         bubbles: [
-          D(timingYears.length
-            ? `${genderM ? '정재' : '정관'}가 들어오는 해가 ${timingYears.slice(0, 3).map(t => `${t.year}년`).join(', ')}이야. 문이 열리는 때지.`
-            : '10년 안에 뚜렷한 해가 없어. 이건 대운을 봐야 해.'),
-          M('지금은 아니야… 를 세 번 반복하면 진짜 놓친다며.'),
-          D('그 말은 내가 했지. 네가 세 번 했으면 이젠 네 탓이야.')
+          D(timingYears.length ? '문이 열리는 해야. 대신 네가 걸어 들어가야 열려.' : '뚜렷한 해는 없어. 이건 대운을 봐야 해.', 'tl'),
+          M('지금은 아니야…를 세 번 반복하면 진짜 놓친다며.', 'br')
         ],
-        tip: L[4].tip,
-        card: { type: 'timing', years: timingYears, genderM },
-        foot: `#결혼타이밍 · #${timingYears.map(x => x.year).join('·') || '대운 기준'}`
+        card: { type: 'timing', years: timingYears, genderM }
       })
     ],
     end: { label: '제2화 끝', line: '인연은 실타래처럼 얽혀 있다가, 한 번에 풀린다.', next: '제3화 · 황금의 지도' }
   };
-  /* 2화 중간 — 연애 스타일 테스트 */
   ep2.cuts[3].choice = q2;
 
   /* ==========================================================
@@ -806,82 +738,68 @@ export function buildStorytoon(chart, report, score, deep) {
   const ep3 = {
     id: 'ep3', label: '3화 재물', no: '제3화', title: '황금의 지도',
     sub: '돈이 붙는 루트 · 새는 구멍 · 재물 그릇 · 피할 실수',
-    tone: '토', cuts: [
+    tone: '토',
+    notes: [
+      `재성 ${jae}개(정재 ${sc['정재'] || 0}·편재 ${sc['편재'] || 0}) · 식상 ${sik}개`,
+      `새는 구멍 — ${leakTop[0]} ${leakTop[1]}개`,
+      `재물 그릇 — ${report.brief.moneyGrade} ${moneyScore}점`,
+      `수입원 1순위 — ${deep.money.fit[0].k} ${deep.money.fit[0].v}점`
+    ],
+    cuts: [
       C({
-        scene: 'road', img: '07_money_flow', imgPos: '50% 34%', H: 'tall', expr: 'determined',
-        badge: '제3화 · 01', caption: `돈이 붙는 루트 · 재성 ${jae}개 · 식상 ${sik}개`,
-        imgAlt: '황금 동전과 상승 차트가 휘몰아치는 코믹 재물 장면',
-        sfx: { text: '반짝', x: 76, y: 16, rot: 6, size: 20 },
-        narr: [MONEY[0].paras[1]],
+        img: '07_money_flow', imgPos: '50% 34%', H: 'tall',
+        badge: '제3화 · 01', imgAlt: '황금 동전과 상승 차트가 휘몰아치는 코믹 재물 장면',
+        narr: [`재성 ${jae}개 · 식상 ${sik}개`],
         bubbles: [
-          M(say.money),
-          D('돈은 쫓는 게 아니라, 길을 만들어 두면 찾아와.'),
-          O('친구', '너 돈은 쫓지 않는다며. 근데 왜 매일 잔고 봐?'),
-          M('…그거랑 이거랑 다르잖아.'),
-          D('다르지 않아.')
+          M(say.money, 'tl'),
+          D('돈은 쫓는 게 아니야. 길을 만들어 두면 찾아와.', 'br')
         ],
-        tip: MONEY[0].tip,
-        foot: `#재성 ${jae} · #식상 ${sik}`
+        sfx: { text: '반짝', x: 76, y: 14, rot: 6, size: 20 }
       }),
       C({
-        scene: 'leak', H: 'tall', expr: 'shock', badge: '제3화 · 02',
-        caption: `돈이 새는 구멍 · 비겁 ${bi} · 인성 ${inSeong} · 식상 ${sik}`,
-        sfx: { text: '뚝…', x: 18, y: 22, rot: -8, size: 22 },
-        narr: [MONEY[1].paras[1]],
+        img: '26_money_leak', H: 'tall',
+        badge: '제3화 · 02', imgAlt: '영수증 산더미에 충격받는 주인공',
+        narr: [`돈이 새는 구멍 — ${leakTop[0]} ${leakTop[1]}개`],
         bubbles: [
-          M('아… 또 샜네.'),
-          D('여기서 반드시 새. 알면 막을 수 있어.'),
-          T('(또 샜다…)'),
-          D(`네 사주는 ${leakTop[0]} ${leakTop[1]}개. 그쪽으로 새는 거야.`)
+          M('또 샜네…', 'tl'),
+          D('여기서 반드시 새. 알면 막을 수 있어.', 'br')
         ],
-        over: { text: '또 샜다…', kind: 'think', pos: 'tr' },
-        tip: MONEY[1].tip,
-        foot: `#새는구멍 · #고정지출`
+        sfx: { text: '크헉!', x: 10, y: 46, rot: -7, size: 26 }
       }),
       C({
-        scene: 'vault', H: 'tall', expr: 'smile', badge: '제3화 · 03',
-        caption: `재물 그릇 · ${report.brief.moneyGrade} ${moneyScore}점`,
-        narr: [MONEY[2].paras[1]],
+        img: '27_money_vessel', H: 'tall',
+        badge: '제3화 · 03', imgAlt: '항아리에서 자라나는 황금 나무',
+        narr: [`재물 그릇 — ${report.brief.moneyGrade} ${moneyScore}점`],
         bubbles: [
-          D('그릇은 한 번에 커지지 않아. 매달 조금씩 넓혀.'),
-          M('그럼 지금 제 그릇은 얼마나 되는데요?'),
-          D(`${moneyScore}점. 나쁘지 않아. 대신 손잡이를 달아야 해.`),
-          M('손잡이가 뭔데요.'),
-          D('지킬 장치. 비상금, 보험, 부채 비율. 그게 손잡이야.')
-        ],
-        tip: MONEY[2].tip,
-        foot: `#재물그릇 · #${report.brief.moneyGrade.replace(/\s/g, '')}`
+          D('그릇은 한 번에 안 커져. 매달 조금씩.', 'tl'),
+          M('지금 제 그릇은요?', 'br'),
+          D(`${moneyScore}점. 나쁘지 않아.`, 'bl')
+        ]
       }),
       C({
-        scene: 'trap', H: 'tall', expr: 'neutral', badge: '제3화 · 04',
-        caption: '절대 피해야 할 금전 실수',
-        narr: [MONEY[3].paras[0], MONEY[3].paras[1]],
+        img: '28_money_trap', H: 'tall',
+        badge: '제3화 · 04', imgAlt: '황금 낚싯바늘 함정 앞에서 손을 잡히는 주인공', dark: true,
+        narr: ['10만 원이 넘으면, 하루만'],
         bubbles: [
-          M('이건 진짜 조심해야겠다.'),
-          D('10만 원이 넘으면 하루만 기다려.'),
-          M('하루만요?'),
-          D('그 하루를 못 참아서 네 돈이 새는 거야.')
-        ],
-        tip: MONEY[3].tip,
-        foot: `#금전실수 · #${strengthLabel}`
+          D('하루만 기다려.', 'tl'),
+          M('하루요?', 'br'),
+          D('그 하루를 못 참아서 네 돈이 새.', 'bl')
+        ]
       }),
       C({
-        scene: 'coin', H: 'tall', expr: 'smug', badge: '제3화 · 05',
-        caption: '수입원 적합도 — 나에게 맞는 돈 버는 방식',
-        narr: [deep.money.lead, deep.money.callout.b],
+        img: '29_money_analysis', H: 'tall',
+        badge: '제3화 · 05', imgAlt: '차트를 분석하는 밤의 주인공',
+        narr: [`수입원 1순위 — ${deep.money.fit[0].k} ${deep.money.fit[0].v}점`],
         bubbles: [
-          D('네가 이기는 판이 따로 있어. 그 판에서 싸워.'),
-          O('친구', '너 저번에 그거로 돈 벌었다며?'),
-          M('…한 번이고, 그거 다 썼어.'),
-          D('한 번 번 건 실력이 아니야. 반복되는 게 실력이지.')
+          D('네가 이기는 판이 따로 있어. 그 판에서 싸워.', 'tl'),
+          O('친구', '그거로 돈 벌었다며?', 'br'),
+          D('반복돼야 실력이지.', 'bl')
         ],
-        card: { type: 'fit', fit: deep.money.fit },
-        foot: `#수입원적합도 · #${deep.money.fit[0].k}`
+        card: { type: 'fit', fit: deep.money.fit }
       })
     ],
     end: { label: '제3화 끝', line: '돈은 성격을 닮는다. 새는 구멍도, 붙는 방식도.', next: '제4화 · 전장과 무기' }
   };
-  /* 3화 중간 — 투자 성향 테스트 */
   ep3.cuts[2].choice = q3;
 
   /* ==========================================================
@@ -891,77 +809,64 @@ export function buildStorytoon(chart, report, score, deep) {
   const ep4 = {
     id: 'ep4', label: '4화 직장', no: '제4화', title: '전장과 무기',
     sub: '천직 TOP5 · 조직 포지션 · 상사와 동료 · 이직 승부수',
-    tone: '금', cuts: [
+    tone: '금',
+    notes: [
+      `천직 1순위 — ${W[0].jobs[0].n} · ${W[0].jobs[0].w}`,
+      `관성 ${gwan}개 · 인성 ${inSeong}개 · ${isStrong ? '신강' : '신약'}`,
+      `이동·승부 창 — ${moveWindow.map(d => `${d.startAge}~${d.endAge}세`).join(' · ') || '현재 대운'}`,
+      `현재 대운 — ${cur.gz} ${cur.sipsung}`
+    ],
+    cuts: [
       C({
-        scene: 'stage', img: '08_work_stage', imgPos: '50% 28%', H: 'tall', expr: 'smile',
-        badge: '제4화 · 01', caption: `천직 — 어울리는 직무 TOP 5 · ${chart.pillars[2].ganKor} 일간`,
-        imgAlt: '스포트라이트 아래 서 있는 커리어 주인공',
-        sfx: { text: '짜잔!', x: 76, y: 14, rot: 6, size: 20 },
-        narr: [W[0].paras[0]],
-        overs: [{ who: '나', kind: 'say', text: '무대는 여기야.' }],
+        img: '08_work_stage', imgPos: '50% 28%', H: 'tall',
+        badge: '제4화 · 01', imgAlt: '스포트라이트 아래 서 있는 커리어 주인공',
+        narr: [`천직 — ${chart.pillars[2].ganKor} 일간의 무대`],
         bubbles: [
-          M(say.work),
-          D('직함보다 무엇을 다루는지가 중요해.'),
-          O('상사', '이번 건 네가 맡아볼래?'),
-          M('…제가요?'),
-          T('(떨리는데, 하겠다고 말할 거야.)')
+          M(say.work, 'tl'),
+          O('상사', '이번 건 네가 맡아볼래?', 'br')
         ],
         card: { type: 'jobs', jobs: W[0].jobs },
-        tip: W[0].tip,
-        foot: `#천직TOP5 · #${W[0].jobs[0].n.replace(/[\s·]/g, '')}`
+        sfx: { text: '짜잔!', x: 76, y: 14, rot: 6, size: 20 }
       }),
       C({
-        scene: 'office', H: 'tall', expr: 'determined', badge: '제4화 · 02',
-        caption: `조직 내 최적 포지션 · 관성 ${gwan} · 인성 ${inSeong}`,
-        narr: [W[1].paras[1], W[1].paras[2]],
+        img: '30_work_pitch', H: 'tall',
+        badge: '제4화 · 02', imgAlt: '회의실에서 발표하는 주인공',
+        narr: [`관성 ${gwan} · 인성 ${inSeong}`],
         bubbles: [
-          D('조직도에 안 보여도, 네가 빠지면 연락이 끊기는 자리야.'),
-          O('후배', '선배, 이거 어떻게 해요?'),
-          M('일단 내가 볼게.'),
-          T('(또 혼자 다 하려고 한다.)'),
-          D('그거, 네 무기가 아니라 습관이야.')
-        ],
-        tip: W[1].tip,
-        foot: `#포지션 · #${deep.work.callout.b.split(' ')[0]}`
+          O('동료', '이번 발표, 네가 해.', 'tl'),
+          M('…해보죠.', 'br')
+        ]
       }),
       C({
-        scene: 'boss', H: 'tall', expr: 'neutral', badge: '제4화 · 03',
-        caption: '상사·후배와의 관계 법칙',
-        narr: [W[2].paras[2]],
+        img: '31_work_team', H: 'tall',
+        badge: '제4화 · 03', imgAlt: '선배와 함께 문서를 보는 사무실 장면',
+        narr: ['조직에서 네 자리'],
         bubbles: [
-          T('(보고를 왜 이렇게 해달라는 거지…)'),
-          O('상사', '그래서 다음은?'),
-          M('…네, 정리해서 드릴게요.'),
-          D('결과 + 다음 계획. 이 순서만 지켜. 과정 설명은 평가에서 손해야.')
-        ],
-        tip: W[2].tip,
-        foot: '#상사법칙 · #후배법칙'
+          O('후배', '선배, 이거 어떻게 해요?', 'tl'),
+          M('일단 내가 볼게.', 'br'),
+          D('그건 무기가 아니라 습관이야.', 'bl')
+        ]
       }),
       C({
-        scene: 'cross', H: 'tall', expr: 'determined', badge: '제4화 · 04',
-        caption: '이직·독립이 유리한 타이밍',
-        sfx: { text: '갈림길', x: 70, y: 12, rot: -4, size: 18 },
-        narr: [W[3].paras[1]],
+        img: '32_work_crossroad', H: 'tall',
+        badge: '제4화 · 04', imgAlt: '두 갈래 표지판 사이에 선 주인공',
+        narr: [`이동·승부 창 — ${moveWindow.map(d => `${d.startAge}~${d.endAge}세`).join(' · ') || '현재 대운'}`],
         bubbles: [
-          M('지금이 싫어서가 아니라, 다음이 보여서 갈 거야.'),
-          O('친구', '또 이직 생각해?'),
-          M('이번엔 달라. 준비된 상태에서 움직일 거야.'),
-          D('그 말, 지난번에도 들은 것 같은데.')
+          M('지금이 싫어서가 아니야.', 'tl'),
+          O('친구', '또 이직?', 'br'),
+          M('이번엔 준비하고 갈 거야.', 'bl')
         ],
-        tip: W[3].tip,
-        foot: `#이직타이밍 · #${moveWindow.map(d => `${d.startAge}~${d.endAge}`).join('·') || '현재 대운'}`
+        sfx: { text: '덜컹—', x: 64, y: 12, rot: -4, size: 22 }
       }),
       C({
-        scene: 'stairs', H: 'mid', expr: 'determined', badge: '제4화 · 05',
-        caption: '승부수 — 이 사주의 커리어 카드',
-        narr: [deep.work.lead, deep.work.callout.b],
+        img: '33_work_summit', H: 'mid',
+        badge: '제4화 · 05', imgAlt: '탑 꼭대기에서 도시 야경을 내려다보는 주인공',
+        narr: ['한 칸씩. 계단식으로.'],
         bubbles: [
-          D('한 칸씩 올라가. 이 사주는 계단식이 맞아.'),
-          M('엘리베이터는 없나요.'),
-          D('있지. 근데 네 사주엔 그거 고장 나 있어.')
+          D('엘리베이터는 없어.', 'tl'),
+          M('…있으면 좋겠네요.', 'br')
         ],
-        card: { type: 'career', moveWindow, gwan, inSeong, cur },
-        foot: `#커리어카드 · #관성 ${gwan}`
+        card: { type: 'career', moveWindow, gwan, inSeong, cur }
       })
     ],
     end: { label: '제4화 끝', line: '전장을 고르는 순간, 절반은 이긴 거다.', next: '제5화 · 도사님의 비밀 처방' }
@@ -975,80 +880,62 @@ export function buildStorytoon(chart, report, score, deep) {
   const ep5 = {
     id: 'ep5', label: '5화 건강·개운', no: '제5화', title: '도사님의 비밀 처방',
     sub: '오행 건강 경고등 · 몸의 신호 · 개운 아이템 6종 · 루틴',
-    tone: '목', cuts: [
+    tone: '목',
+    notes: [
+      `오행 경고 — ${deep.strongEl} 과다 · ${deep.weakEl} 부족`,
+      `보강 오행 — ${luck.element}`,
+      `개운 아이템 — ${luck.items.slice(0, 4).map(i => `${i.label} ${i.value}`).join(' · ')}`,
+      `개운 루틴 — 잠 7시간 · 물 1.5L · 아침 햇빛 10분`
+    ],
+    cuts: [
       C({
-        scene: 'health', img: '09_health_warning', imgPos: '50% 40%', H: 'tall', expr: 'sad', el: deep.strongEl,
-        badge: '제5화 · 01', caption: `오행 건강 경고등 · ${deep.strongEl} 과다 · ${deep.weakEl} 부족`,
-        imgAlt: '배터리 방전과 약병이 놓인 밤샘 책상',
-        sfx: { text: '삐—', x: 74, y: 16, rot: 4, size: 20 },
-        narr: [HL[0].paras[2]],
-        overs: [D('몸이 먼저 항의하고 있어.')],
+        img: '09_health_warning', imgPos: '50% 40%', H: 'tall',
+        badge: '제5화 · 01', imgAlt: '배터리 방전과 약병이 놓인 밤샘 책상',
+        narr: [`${deep.strongEl} 과다 · ${deep.weakEl} 부족`],
         bubbles: [
-          D(deep.health.callout.b),
-          M('요즘 잠이… 좀.'),
-          O('엄마', '너 얼굴 왜 그래? 밥은 먹고 다니니?'),
-          M('먹어요, 엄마.'),
-          T('(어제는 못 먹었는데.)')
+          D('몸이 먼저 항의하고 있어.', 'tl'),
+          O('엄마', '너 얼굴 왜 그래? 밥은 먹고 다니니?', 'br')
         ],
-        tip: HL[0].tip,
-        foot: `#${deep.strongEl}과다 · #${deep.weakEl}부족`
+        sfx: { text: '삐—', x: 74, y: 14, rot: 4, size: 22 }
       }),
       C({
-        scene: 'rainWindow', H: 'tall', expr: 'sad', badge: '제5화 · 02',
-        caption: '지금 몸이 보내는 신호',
-        narr: [HL[1].paras[1]],
+        img: '34_health_signal', H: 'tall',
+        badge: '제5화 · 02', imgAlt: '비 내리는 창가에 기댄 주인공',
+        narr: ['몸이 보내는 신호'],
         bubbles: [
-          M('요즘 좀… 무리했나.'),
-          D('몸은 거짓말 안 해. 신호가 먼저 와.'),
-          M('그 신호를 제가 계속 무시했죠.'),
-          D('그래서 지금 이 자리에 앉아 있는 거야.')
-        ],
-        tip: HL[1].tip,
-        foot: `#몸의신호 · #${strengthLabel}`
+          M('요즘 좀… 무리했나 봐요.', 'tl'),
+          D('몸은 거짓말 안 해. 신호가 먼저 와.', 'br')
+        ]
       }),
       C({
-        scene: 'rest', H: 'mid', expr: 'closed', badge: '제5화 · 03',
-        caption: `오행 처방 — ${deep.strongEl} 덜어내기`,
-        narr: [HL[2].paras[0]],
+        img: '35_health_rest', H: 'mid',
+        badge: '제5화 · 03', imgAlt: '아침 강변길을 걷는 주인공',
+        narr: ['건강의 8할은 덜어내기'],
         bubbles: [
-          D('건강의 8할은 덜어내기야.'),
-          M('덜어내면 뭐가 남는데요?'),
-          D('네가 남지.'),
-          M('…오늘 제일 무서운 말이에요.')
-        ],
-        tip: HL[2].tip,
-        foot: `#덜어내기 · #${deep.strongEl}`
+          D('하루 20분, 걸어.', 'tl'),
+          M('그게 다예요?', 'br')
+        ]
       }),
       C({
-        scene: 'talisman', img: '10_dosa_prescription', imgPos: '50% 34%', H: 'tall', expr: 'smile',
-        badge: '제5화 · 04', caption: `${luck.element} 보강 — 개운 아이템 6종`,
-        imgAlt: '도사가 빛나는 부적과 행운 아이템을 꺼내놓는 장면',
-        sfx: { text: '반짝!', x: 14, y: 18, rot: -6, size: 20 },
-        narr: [luck.lead],
-        overs: [D('골라. 하나도 안 뺄 거야.')],
+        img: '10_dosa_prescription', imgPos: '50% 34%', H: 'tall',
+        badge: '제5화 · 04', imgAlt: '도사가 빛나는 부적과 행운 아이템을 꺼내놓는 장면',
+        narr: [`개운 아이템 6종 · ${luck.element} 보강`],
         bubbles: [
-          D('이 여섯 개는 네 용신에서 나온 거야. 챙겨.'),
-          M('이거… 진짜 효과 있어요?'),
-          D('효과는 네가 만들어. 나는 방향만 줬어.'),
-          M('돈은 안 받으신다며요.'),
-          D('…그건 좀 받을걸 그랬네.')
+          D('이 여섯 개는 네 용신에서 나온 거야. 골라. 하나도 안 뺄 거야.', 'tl'),
+          M('진짜 효과 있어요?', 'br')
         ],
         card: { type: 'luck', luck },
-        foot: `#개운아이템 · #${luck.element}`
+        sfx: { text: '반짝!', x: 14, y: 16, rot: -6, size: 20 }
       }),
       C({
-        scene: 'routine', H: 'tall', expr: 'smile', badge: '제5화 · 05',
-        caption: `개운 루틴 — 매일 10분 · ${luck.items[2].value}`,
-        narr: [HL[3].paras[0], HL[3].paras[1]],
+        img: '36_health_routine', H: 'tall',
+        badge: '제5화 · 05', imgAlt: '아침 햇살 속에서 물을 마시는 주인공',
+        narr: ['개운 루틴 — 매일 10분'],
         bubbles: [
-          M('3주만 해보자. 3주만.'),
-          D('루틴이 붙으면 인생이 계단식으로 올라가.'),
-          M('또 계단이에요.'),
-          D('네 사주는 계단이야. 엘리베이터는 없다니까.')
+          M('3주만 해보죠. 3주만.', 'tl'),
+          D('잠 7시간, 물 1.5L, 아침 햇빛 10분. 그 셋이면 돌아와.', 'br')
         ],
-        tip: HL[3].tip,
-        card: { type: 'routine', routine: HL[3].routine },
-        foot: `#개운루틴 · #${luck.element}`
+        card: { type: 'routine', routine: HL[3].routine }
       })
     ],
     end: { label: '제5화 끝', line: '운은 하늘에서 오지 않는다. 매일의 10분에서 온다.', next: '제6화 · 시간의 강, 그리고 2027' }
@@ -1058,83 +945,68 @@ export function buildStorytoon(chart, report, score, deep) {
      제6화 — 시간의 강, 그리고 2027
      ========================================================== */
   const curDeep = deep.daeun.find(d => d.now) || deep.daeun[0];
+  const kw26 = report.free.seun2026.keywords;
   const ep6 = {
     id: 'ep6', label: '6화 대운·2027', no: '제6화', title: '시간의 강, 그리고 2027',
     sub: '10년 대운 · 지금 이 장 · 2026 → 2027 · 예고편',
-    tone: '수', cuts: [
+    tone: '수',
+    notes: [
+      `현재 대운 — ${cur.gz}(${cur.ganKor}${cur.zhiKor}) ${cur.sipsung} · ${cur.startAge}~${cur.endAge}세`,
+      `${curDeep.title} — 기회 ${curDeep.chance} / 리스크 ${curDeep.risk}`,
+      `2026 병오년 — ${kw26.join(' · ')}`,
+      `2027 정미년 — ${flow27.keywords.join(' · ')} (${y27.sipsung}의 해)`
+    ],
+    cuts: [
       C({
-        scene: 'river', img: '11_daeun_gate', imgPos: '50% 46%', H: 'tall', expr: 'neutral', el: '수',
-        badge: '제6화 · 01', caption: `대운 타임라인 · 대운수 ${chart.daeun.startAge}`,
-        imgAlt: '거대한 시간의 문 앞에 선 뒷모습',
-        narr: [
-          `사주는 10년마다 큰 강줄기를 바꾼다. 그게 대운(大運)이다. 지금 ${josa(name, '은는')} ${cur.gz}(${cur.ganKor}${cur.zhiKor}) ${cur.sipsung} 대운, ${cur.startAge}~${cur.endAge}세를 지나는 중.`,
-          report.free.daeunNow.body
-        ],
-        overs: [T('이 문, 지금 열려 있네.')],
+        img: '11_daeun_gate', imgPos: '50% 46%', H: 'tall',
+        badge: '제6화 · 01', imgAlt: '거대한 시간의 문 앞에 선 뒷모습',
+        narr: [`${cur.gz} ${cur.sipsung} 대운 · ${cur.startAge}~${cur.endAge}세`],
         bubbles: [
-          D(`${cur.gz} ${cur.sipsung} 대운. 10년짜리 강물이야.`),
-          M(DAEUN_SAY[cur.sipsung] || '이 구간, 그냥 지나치지 말자.'),
-          D('그 마음가짐, 이번 10년엔 맞아.')
+          D('사주는 10년마다 강줄기를 바꿔. 그게 대운이야.', 'tl'),
+          M(DAEUN_SAY[cur.sipsung] || '이 구간, 그냥 지나치지 말자.', 'br')
         ],
-        card: { type: 'timeline', list: chart.daeun.list.slice(0, 8), cur },
-        foot: `#${cur.sipsung}대운 · #${cur.startAge}~${cur.endAge}세`
+        card: { type: 'timeline', list: chart.daeun.list.slice(0, 8), cur }
       }),
       C({
-        scene: 'clock', H: 'tall', expr: 'determined', badge: '제6화 · 02',
-        caption: `${curDeep.title}`,
-        narr: [
-          `이 10년의 기회 — ${curDeep.chance}`,
-          `이 10년의 리스크 — ${curDeep.risk}`,
-          `재물 — ${curDeep.money} 인연 — ${curDeep.love}`
-        ],
+        img: '37_daeun_hourglass', H: 'tall',
+        badge: '제6화 · 02', imgAlt: '거대한 모래시계 앞에 선 주인공',
+        narr: [curDeep.title],
         bubbles: [
-          D(cur.startAge >= 30 ? '지금은 결과를 만들 때야.' : '지금은 기반을 만드는 장이야. 조급해하지 마.'),
-          M('기반이요. 남들은 다 앞서가는 것 같은데.'),
-          D('남들 강물이랑 네 강물을 비교하지 마. 물길이 달라.'),
-          D(`도사님 조언 — ${curDeep.advice}`)
-        ],
-        foot: `#${curDeep.theme} · #재산지수 ${curDeep.wealth}`
+          D(cur.startAge >= 30 ? '지금은 결과를 만들 때야.' : '지금은 기반을 만드는 장이야. 조급해하지 마.', 'tl'),
+          M('남들은 다 앞서가는 것 같은데.', 'br'),
+          D('물길이 달라.', 'bl')
+        ]
       }),
       C({
-        scene: 'moon', H: 'mid', expr: 'smile', badge: '제6화 · 03',
-        caption: '2026 병오년 — 지나가는 해',
-        narr: report.free.seun2026.body,
+        img: '38_2026_close', H: 'mid',
+        badge: '제6화 · 03', imgAlt: '보름달 아래에서 짐을 싸는 주인공',
+        narr: [`2026 병오년 — ${kw26.join(' · ')}`],
         bubbles: [
-          T(`(올해, ${report.free.seun2026.keywords[0]}… 그 말이 계속 남네.)`),
-          D(`2026년 키워드는 ${report.free.seun2026.keywords.join(', ')}. 지나가는 해지만, 지나가게 두면 안 되는 해야.`)
+          T(`(올해, ${kw26[0]}… 그 말이 계속 남네.)`, 'tl'),
+          D('지나가게 두면 안 되는 해야.', 'br')
         ],
-        card: { type: 'keywords', keywords: report.free.seun2026.keywords, label: '2026 병오년' },
-        foot: `#2026병오 · #${report.free.seun2026.keywords.join('·')}`
+        card: { type: 'keywords', keywords: kw26, label: '2026 병오년' }
       }),
       C({
-        scene: 'film', img: '12_2027_preview', imgPos: '50% 32%', H: 'tall', expr: 'determined',
-        el: y27.ganEl, gz: y27.gz, badge: '제6화 · 04', caption: `2027 정미년 · ${y27.sipsung}의 해`,
-        imgAlt: '황금빛 새벽 하늘을 달리는 붉은 말',
-        sfx: { text: '두근', x: 78, y: 20, rot: 6, size: 20 },
-        narr: [...report.free.seun2027.body],
-        overs: [CALL(`2027 — ${flow27.keywords.join(' · ')}`)],
+        img: '12_2027_preview', imgPos: '50% 32%', H: 'tall',
+        badge: '제6화 · 04', imgAlt: '황금빛 새벽 하늘을 달리는 붉은 말', dark: true,
+        narr: [`2027 정미년 — ${flow27.keywords.join(' · ')}`],
         bubbles: [
-          M(SEUN_SAY[y27.sipsung] || '내년, 미리 준비해두자.'),
-          D('2027은 붉은 말의 해야. 말은 멈추지 않아. 네가 고삐를 잡아야 해.'),
-          T('(고삐… 잡을 줄 알아야 하는데.)')
+          D('말은 멈추지 않아. 고삐는 네가 잡아야 해.', 'tl'),
+          M('…잡을 줄 알아야죠.', 'br')
         ],
         card: { type: 'keywords', keywords: flow27.keywords, label: '2027 정미년' },
-        foot: `#${flow27.keywords.join(' · #')}`
+        sfx: { text: '두근', x: 78, y: 18, rot: 6, size: 20 }
       }),
       C({
-        scene: 'teaser', H: 'tall', expr: 'smug', el: y27.ganEl, badge: '제6화 · 예고',
-        caption: '특별편 예고 — 2027 12개월 에피소드 & 평생 재산 그래프',
-        narr: [
-          '여기까지가 무료로 읽을 수 있는 본편이다. 하지만 진짜 궁금한 건 따로 있지. "그래서 내년 몇 월에 돈이 들어오는데?"',
-          '특별편에서는 2027년 12개월을 달마다 한 편씩, 그리고 앞으로 50년 대운의 재산 그래프를 편다.'
-        ],
+        img: '39_ending_walk', H: 'tall',
+        badge: '제6화 · 예고', imgAlt: '새벽 길을 걸어가는 주인공',
+        narr: ['여기까지가 무료 본편'],
         bubbles: [
-          D('다음 화는 유료야. 미안. 대신 값어치는 할 거야.'),
-          M('얼마인데요.'),
-          D('1,900원. 커피 반 잔이야.'),
-          M('…그럼 커피 안 마실게요.')
-        ],
-        foot: '#특별편 · #2027월별 · #재산그래프'
+          D('다음 화는 유료야. 1,900원. 커피 반 잔.', 'tl'),
+          M('…커피 안 마실게요.', 'br'),
+          D('그건 좀.', 'bl')
+        ]
       })
     ],
     end: { label: '제6화 끝', line: '시간의 강은 멈추지 않는다. 다음 화에서, 2027년의 12개월을 만난다.', next: '특별편 · 2027 12개월 에피소드' }
@@ -1151,7 +1023,7 @@ export function buildStorytoon(chart, report, score, deep) {
       title: '여덟 글자, 서른 해',
       sub: `${chart.ilju} 일주 · ${stem.short} × ${branch.animal}`,
       tagline: `${stem.short} 같은 ${branch.animal} — ${dominant} 기운으로 사는 사람`,
-      chars: `${cutCount}컷 · 7화 · 선택지 3개 · 약 ${Math.max(10, Math.round(cutCount * .5))}분`,
+      chars: `${cutCount}컷 · 7화 · 선택지 3개 · 약 ${Math.max(10, Math.round(cutCount * .35))}분`,
       img: IMG + '14_cover_hero.webp',
       scene: buildArt('cover', { uid: 'cover', el: dayEl, animal: branch.animal, H: 460 })
     },
