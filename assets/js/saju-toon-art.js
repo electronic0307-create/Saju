@@ -370,12 +370,12 @@ ${cracks('#E8735F')}
 
   weapon: (u, t, H, o) => `${landscape(o.el, u, H, 6)}
 <circle cx="200" cy="${H * .44}" r="120" fill="url(#gold${u})"/>
-<g transform="rotate(-18 200 ${H * .5})">
-<rect x="192" y="${H * .16}" width="16" height="${H * .46}" rx="6" fill="${GOLD2}" opacity=".9"/>
-<rect x="196" y="${H * .16}" width="4" height="${H * .46}" fill="#FFF8E4" opacity=".9"/>
-<rect x="168" y="${H * .62}" width="64" height="10" rx="5" fill="${GOLD}" opacity=".8"/>
+<g transform="rotate(-16 286 ${H * .5})">
+<rect x="278" y="${H * .14}" width="15" height="${H * .5}" rx="6" fill="${GOLD2}" opacity=".92"/>
+<rect x="282" y="${H * .14}" width="4" height="${H * .5}" fill="#FFF8E4" opacity=".9"/>
+<rect x="256" y="${H * .62}" width="58" height="10" rx="5" fill="${GOLD}" opacity=".8"/>
 </g>
-${bust(200, H * .56, 40, t, { animal: o.animal, expr: 'determined', H })}
+${bust(176, H * .56, 40, t, { animal: o.animal, expr: 'determined', H })}
 ${twinkles([[150, H * .3, 7], [258, H * .34, 5], [140, H * .66, 4]], GOLD2, .7)}`,
 
   split: (u, t, H, o) => `${interior(t, u, H, { light: 'moon' })}

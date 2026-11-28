@@ -22,7 +22,6 @@ const HAP6 = ['子丑', '寅亥', '卯戌', '辰酉', '巳申', '午未'];
 const CHUNG = ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'];
 const pairIn = (l, a, b) => l.includes(a + b) || l.includes(b + a);
 const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
-const cut1 = (s) => String(s).split('. ')[0];
 
 /* ============================================================
    대사 풀 — 일간(10)
@@ -383,7 +382,7 @@ export function buildStorytoon(chart, report, score, deep) {
         scene: 'crowd', H: 'mid', expr: 'neutral', badge: '제1화 · 02',
         caption: '사람들이 기억하는 나',
         narr: [p[0].paras[2]],
-        bubbles: [DOSA(cut1(p[0].tip)), THINK(`(그렇게 보이는 거야? 조금 웃긴데.)`)],
+        bubbles: [DOSA('사람들은 첫 장면만 보고 너를 기억해. 그 장면을 네가 골라.'), THINK(`(그렇게 보이는 거야? 조금 웃긴데.)`)],
         tip: p[0].tip,
         foot: `#첫인상 · #${branch.animal}의 날`
       }),
@@ -418,7 +417,7 @@ export function buildStorytoon(chart, report, score, deep) {
         scene: 'split', H: 'tall', expr: 'smug', badge: '제1화 · 06',
         caption: '치트키와 독 — 같은 뿌리에서 나온 무기와 약점',
         narr: [p[4].paras[0], p[4].paras[1], p[4].paras[2]],
-        bubbles: [DOSA(cut1(p[4].tip))],
+        bubbles: [DOSA('무기와 독은 같은 뿌리야. 뿌리를 알면 둘 다 다룰 수 있어.')],
         tip: p[4].tip,
         card: { type: 'diagnosis' },
         foot: `#치트키 ↔ #독`
@@ -441,7 +440,7 @@ export function buildStorytoon(chart, report, score, deep) {
         caption: `연애 스타일 · 일지 ${chart.dayZhi} · 배우자성 ${spouseCnt}개`,
         sfx: { text: '두근…', x: 78, y: 12, rot: 6, size: 22 },
         narr: [L[0].paras[0], L[0].paras[1], L[0].paras[2]],
-        bubbles: [ME(say.love), DOSA(cut1(L[0].tip))],
+        bubbles: [ME(say.love), DOSA('이 사주의 연애는 속도보다 타이밍이야.')],
         over: { text: '두근…', kind: 'think', pos: 'tl' },
         tip: L[0].tip,
         foot: `#${branch.animal}의 사랑 · #배우자성 ${spouseCnt}개`
@@ -525,7 +524,7 @@ export function buildStorytoon(chart, report, score, deep) {
         scene: 'vault', H: 'tall', expr: 'smile', badge: '제3화 · 03',
         caption: `재물 그릇 · ${report.brief.moneyGrade} ${report.brief.moneyScore}점`,
         narr: [M[2].paras[0], M[2].paras[1], M[2].paras[2]],
-        bubbles: [DOSA(cut1(M[2].tip))],
+        bubbles: [DOSA('그릇은 한 번에 커지지 않아. 매달 조금씩 넓혀.')],
         tip: M[2].tip,
         foot: `#재물그릇 · #${report.brief.moneyGrade.replace(/\s/g, '')}`
       }),
@@ -572,7 +571,7 @@ export function buildStorytoon(chart, report, score, deep) {
         scene: 'office', H: 'tall', expr: 'determined', badge: '제4화 · 02',
         caption: `조직 내 최적 포지션 · 관성 ${gwan} · 인성 ${inSeong}`,
         narr: [W[1].paras[0], W[1].paras[1], W[1].paras[2]],
-        bubbles: [DOSA(cut1(W[1].tip))],
+        bubbles: [DOSA('조직도에 안 보여도, 네가 빠지면 연락이 끊기는 자리야.')],
         tip: W[1].tip,
         foot: `#포지션 · #${deep.work.callout.b.split(' ')[0]}`
       }),
