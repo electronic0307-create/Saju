@@ -319,6 +319,7 @@ export function buildStorytoon(chart, report, score, deep) {
   const T = (text, pos = 'bc') => ({ who: '나', kind: 'think', text, pos });
   const O = (who, text, pos = 'tl') => ({ who, kind: 'say', text, pos });
   const CALL = (text, pos = 'tc') => ({ who: '도사', kind: 'shout', text, pos });
+  const SH = (who, text, pos = 'tc') => ({ who, kind: 'shout', text, pos });
   const DOFF = (text, pos = 'tc') => ({ who: '도사', kind: 'narr', text, pos });
 
   /* ==========================================================
@@ -534,7 +535,7 @@ export function buildStorytoon(chart, report, score, deep) {
         narr: [`${meta.solar.replace(/-/g, '.')} · ${meta.city} · ${SEASON[chart.pillars[1].zhi]}밤`],
         bubbles: [DOFF('어서 오게. 오늘의 마지막 손님은 자네야.', 'tr'), T('(저 문… 어제는 없었는데.)', 'bl')],
         aside: '비가 그친 밤, 골목 끝에서만 불이 켜져 있었다.',
-        sfx: { text: '후드득', x: 12, y: 16, rot: -8, size: 20 }
+        sfx: { text: '후드득', x: 4, y: 42, rot: -8, size: 16 }
       }),
       C({
         img: '45_clock', H: 'tall',
@@ -765,7 +766,7 @@ export function buildStorytoon(chart, report, score, deep) {
         img: '28_money_trap', H: 'tall', dark: true,
         badge: '제3잔 · 04', imgAlt: '황금 낚싯바늘 함정 앞에서 손을 잡히는 주인공',
         narr: ['10만 원이 넘으면, 하루만.'],
-        bubbles: [D('하루만 기다려.', 'tl'), M('하루요?', 'br')],
+        bubbles: [D('하루만 기다려.', 'tl'), SH('나', '하루요?!', 'br')],
         aside: '“그 하루를 못 참아서 네 돈이 새.”',
         share: '10만 원이 넘으면 하루만 기다려'
       }),
@@ -823,7 +824,7 @@ export function buildStorytoon(chart, report, score, deep) {
         img: '32_work_crossroad', H: 'tall',
         badge: '제4잔 · 04', imgAlt: '두 갈래 표지판 사이에 선 주인공',
         narr: [`이동·승부 창 — ${moveWindow.map(d => `${d.startAge}~${d.endAge}세`).join(' · ') || '현재 대운'}`],
-        bubbles: [M('지금이 싫어서가 아니야.', 'tl'), O('친구', '또 이직?', 'br')],
+        bubbles: [M('지금이 싫어서가 아니야.', 'tl'), SH('친구', '또 이직?!', 'br')],
         aside: '“이번엔 준비하고 갈 거야.”',
         sfx: { text: '덜컹—', x: 64, y: 12, rot: -4, size: 22 }
       }),

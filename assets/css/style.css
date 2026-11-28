@@ -1234,18 +1234,6 @@ body.unlocked .locked .content { max-height: none; overflow: visible; }
 .pb.pos-tc { left: 50%; transform: translateX(-50%); top: 12px; }
 .pb.pos-bc { left: 50%; transform: translateX(-50%); bottom: 14px; }
 
-/* 꼬리 */
-.pb-say::after {
-  content: ''; position: absolute; width: 0; height: 0;
-  border: 8px solid transparent;
-}
-.pb-say.pos-tl::after, .pb-say.pos-tr::after { bottom: -15px; border-top-color: var(--pb-bg); }
-.pb-say.pos-tl::after { left: 24px; }
-.pb-say.pos-tr::after { right: 24px; }
-.pb-say.pos-bl::after, .pb-say.pos-br::after { top: -15px; border-bottom-color: var(--pb-bg); }
-.pb-say.pos-bl::after { left: 24px; }
-.pb-say.pos-br::after { right: 24px; }
-
 /* 화자별 색 */
 .who-dosa { --pb-bg: #CFDCF3; }
 .who-dosa .pb-who { color: #3F5280; }
@@ -1520,3 +1508,141 @@ body.unlocked .locked .content { max-height: none; overflow: visible; }
 /* 두 잔의 차 — 나중에 삽입되는 컷은 등장 애니메이션 대상에서 제외 */
 #storytoon.reveal-on #pair-result .cut { opacity: 1; transform: none; }
 #storytoon.reveal-on #pair-result .cut .cut-img { animation: none; }
+
+/* ============================================================
+   v7.1 — 진짜 만화 말풍선 (둥근 손그림 테두리 · 먹색 꼬리 · 화자별 톤)
+   ============================================================ */
+@font-face {
+  font-family: 'SajuToon';
+  src: url('../fonts/SajuToon.woff2') format('woff2');
+  font-weight: 400; font-display: swap;
+}
+
+.pb {
+  --ink: #17130D;
+  --pb-bg: #FDFAF1;
+  position: absolute; z-index: 4; max-width: 58%;
+  padding: 12px 20px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 40px 34px 44px 36px / 34px 44px 34px 40px;
+  background: var(--pb-bg);
+  color: #17130D;
+  font-family: 'SajuToon', 'NoteSansKR', sans-serif;
+  font-size: 15px; line-height: 1.44; letter-spacing: -.005em;
+  text-align: center; word-break: keep-all;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .38), 0 16px 28px -16px rgba(0, 0, 0, .9);
+}
+.pb p { margin: 0; }
+.pb-who { display: none !important; }
+
+/* 화자별 톤 — 이름표 없이 종이색과 테두리 온도로 구분 */
+.who-dosa { --pb-bg: #F3E4C4; }
+.who-dosa.pb { box-shadow: 0 3px 0 rgba(0, 0, 0, .38), 0 16px 28px -16px rgba(0, 0, 0, .9), inset 0 0 0 2px rgba(120, 92, 40, .18); }
+.who-me { --pb-bg: #FDFBF3; }
+.who-other { --pb-bg: #F8E6E1; }
+
+/* 위치 */
+.pb.pos-tl { left: 10px; top: 12px; }
+.pb.pos-tr { right: 10px; top: 12px; }
+.pb.pos-bl { left: 10px; bottom: 16px; }
+.pb.pos-br { right: 10px; bottom: 16px; }
+.pb.pos-tc { left: 50%; transform: translateX(-50%); top: 12px; max-width: 78%; }
+.pb.pos-bc { left: 50%; transform: translateX(-50%); bottom: 16px; max-width: 78%; }
+
+/* 만화 꼬리 — 먹색 외곽선 + 종이색 채움, 두 겹 삼각형 */
+.pb-say::after, .pb-say::before {
+  content: ''; position: absolute; width: 0; height: 0; border-style: solid;
+}
+.pb-say::after { border-width: 18px; border-color: transparent; }
+.pb-say::before { border-width: 13.5px; border-color: transparent; }
+
+/* 아래로 향하는 꼬리 (bubble이 위쪽에 있을 때) */
+.pb-say.pos-tl::after, .pb-say.pos-tr::after, .pb-say.pos-tc::after { top: 100%; bottom: auto; border-top-color: var(--ink); }
+.pb-say.pos-tl::before, .pb-say.pos-tr::before, .pb-say.pos-tc::before { top: 100%; bottom: auto; border-top-color: var(--pb-bg); }
+.pb-say.pos-tl::after { left: 40px; }
+.pb-say.pos-tl::before { left: 43px; }
+.pb-say.pos-tr::after { right: 40px; }
+.pb-say.pos-tr::before { right: 43px; }
+.pb-say.pos-tc::after { left: calc(50% - 12px); }
+.pb-say.pos-tc::before { left: calc(50% - 9px); }
+
+/* 위로 향하는 꼬리 (bubble이 아래쪽에 있을 때) */
+.pb-say.pos-bl::after, .pb-say.pos-br::after, .pb-say.pos-bc::after { bottom: 100%; top: auto; border-bottom-color: var(--ink); }
+.pb-say.pos-bl::before, .pb-say.pos-br::before, .pb-say.pos-bc::before { bottom: 100%; top: auto; border-bottom-color: var(--pb-bg); }
+.pb-say.pos-bl::after { left: 40px; }
+.pb-say.pos-bl::before { left: 43px; }
+.pb-say.pos-br::after { right: 40px; }
+.pb-say.pos-br::before { right: 43px; }
+.pb-say.pos-bc::after { left: calc(50% - 12px); }
+.pb-say.pos-bc::before { left: calc(50% - 9px); }
+
+/* 속마음 — 몽글몽글 구름, 점선 테두리 + 생각 꼬리 */
+.pb-think {
+  --pb-bg: rgba(250, 247, 236, .95);
+  background: var(--pb-bg); color: #2C2820;
+  border: 2px dashed #3A3328;
+  border-radius: 46% 54% 48% 52% / 52% 46% 54% 48%;
+  padding: 14px 20px 15px;
+  font-size: 14.5px; line-height: 1.46;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3), 0 14px 24px -16px rgba(0, 0, 0, .85);
+}
+.pb-think::after { display: block; border: 0; border-radius: 50%; }
+.pb-think::before { display: none; }
+.pb-think.pos-tc::after, .pb-think.pos-bc::after { transform: translateX(-50%); }
+.pb-think.pos-tl::after, .pb-think.pos-tr::after { bottom: -18px; left: 40px; }
+.pb-think.pos-tr::after { left: auto; right: 40px; }
+.pb-think.pos-bl::after, .pb-think.pos-br::after { top: -18px; left: 40px; }
+.pb-think.pos-br::after { left: auto; right: 40px; }
+.pb-think.pos-tc::after { bottom: -18px; left: 50%; }
+.pb-think.pos-bc::after { top: -18px; left: 50%; }
+.pb-think::after {
+  content: ''; width: 9px; height: 9px; border: 2px dashed #3A3328;
+  background: rgba(250, 247, 236, .95);
+  box-shadow: -14px 13px 0 -1.5px rgba(250, 247, 236, .95), -14px 13px 0 -0.5px #3A3328,
+              -26px 26px 0 -3px rgba(250, 247, 236, .95), -26px 26px 0 -2px #3A3328;
+}
+
+/* 외침 — 뾰족한 만화 버스트 */
+.pb-shout {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  padding: 19px 26px 25px; color: #26180A;
+  font-size: 16px; font-weight: 400; line-height: 1.32;
+}
+.pb-shout::before, .pb-shout::after {
+  content: ''; position: absolute; z-index: -1; display: block;
+  clip-path: polygon(50% 0%, 58% 12%, 72% 3%, 76% 17%, 92% 10%, 89% 26%, 100% 30%, 93% 44%, 100% 58%, 89% 63%, 96% 78%, 80% 80%, 82% 96%, 66% 89%, 60% 100%, 48% 90%, 38% 100%, 32% 88%, 16% 96%, 18% 80%, 2% 78%, 8% 62%, 0% 56%, 7% 42%, 0% 28%, 10% 24%, 6% 9%, 22% 16%, 26% 2%, 40% 11%);
+}
+.pb-shout::before { inset: -10px; background: #17130D; }
+.pb-shout::after { inset: -1px; background: linear-gradient(150deg, #FFEEB6, #F3CC6A); }
+
+/* 도사 나레이션 — 종이 대신 금테 먹빛 두루마리 */
+.pb-narr {
+  --pb-bg: rgba(10, 12, 18, .84);
+  background: var(--pb-bg); color: #F3E3BC;
+  border: 2px solid rgba(217, 179, 108, .55);
+  border-radius: 26px 22px 28px 24px / 24px 28px 22px 26px;
+  font-family: 'SajuToon', 'NoteSansKR', sans-serif;
+  font-size: 13.5px; line-height: 1.5;
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .95);
+}
+.pb-narr::after { border-width: 0; }
+
+@media (min-width: 760px) {
+  .pb { max-width: 54%; font-size: 16px; padding: 13px 22px 14px; }
+  .pb.pos-tc, .pb.pos-bc { max-width: 72%; }
+}
+@media (max-width: 420px) {
+  .pb { max-width: 68%; font-size: 15px; padding: 11px 16px 12px; border-width: 1.8px; }
+  .pb.pos-tc, .pb.pos-bc { max-width: 84%; }
+  .pb-say::after { border-width: 15px; }
+  .pb-say::before { border-width: 11px; }
+  .pb-say.pos-tl::after { left: 33px; }
+  .pb-say.pos-tl::before { left: 36px; }
+  .pb-say.pos-tr::after { right: 33px; }
+  .pb-say.pos-tr::before { right: 36px; }
+  .pb-say.pos-bl::after { left: 33px; }
+  .pb-say.pos-bl::before { left: 36px; }
+  .pb-say.pos-br::after { right: 33px; }
+  .pb-say.pos-br::before { right: 36px; }
+  .pb-shout { font-size: 16px; padding: 18px 24px 24px; }
+}

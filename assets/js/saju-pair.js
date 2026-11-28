@@ -75,7 +75,7 @@ export function buildPairToon(a, b, scoreData, txt) {
       badge: '두 잔의 차 · 04', imgAlt: '얽힌 붉은 실과 엇갈린 두 사람',
       narr: ['실이 한 번 꼬였다. 여기가 두 사람이 싸우는 자리야.'],
       bubbles: [
-        { who: '도사', kind: 'say', text: '여기가 부딪히는 자리야. 서로 다른 데서 서운함이 쌓여.', pos: 'bl' },
+        { who: '도사', kind: 'say', text: '여기가 부딪히는 자리야.', pos: 'tc' },
         { who: bCall, kind: 'say', text: '…이거 우리 얘기 같은데.', pos: 'br' }
       ],
       aside: txt.fights || '',

@@ -129,7 +129,8 @@ python3 tests/crosscheck.py
 
 **연출**
 - 컷 비율 tall · mid · wide 세 가지로 호흡을 만들고, 컷 사이에 얇은 내레이션 바·여백·구분선을 둡니다.
-- 모든 대사는 **컷 안쪽 모서리 말풍선**(나=크림, 도사=하늘, 주변인=분홍, 속마음=점선 반투명, 도사 나레이션=금테 먹빛)으로. 컷당 최대 2개로 제한해 얼굴을 가리지 않고, 긴 여담은 컷 아래 한 줄(`cut-aside`)로 내렸습니다.
+- 대사는 **진짜 만화 말풍선** — 손그림처럼 둥근 타원(불규칙 `border-radius`), 2px 먹색 테두리, 종이색 채움 + 먹색 외곽선이 있는 두 겹 꼬리. 이름표 없이 **종이 온도**로 화자를 구분합니다(도사=한지 미색, 나=아이보리, 주변인=연분홍). 속마음은 점선 구름 + 생각 꼬리, 놀람·팩폭은 뾰족한 노란 버스트(`clip-path`)로 변주. 대사 폰트는 둥근 만화체 **주아(Jua, OFL)** 서브셋(`assets/fonts/SajuToon.woff2`, 100KB)이고 가운데 정렬입니다.
+- 컷당 말풍선 최대 2개로 제한해 얼굴을 가리지 않고, 긴 여담은 컷 아래 한 줄(`cut-aside`)로 내렸습니다. 말풍선·효과음이 겹치지 않도록 320·390·768·1440px 네 폭에서 충돌 검사를 통과했습니다.
 - 효과음(`찰칵` `스윽` `쿠웅—` `번쩍!` `크헉!` `종—` 등)은 말풍선과 겹치지 않는 자리에만 배치했습니다.
 - 일러스트는 `assets/img/toon/*.webp` 폭 800px·WebP 80%, 전부 `loading="lazy" decoding="async"`.
 
@@ -194,7 +195,7 @@ python3 tests/crosscheck.py
 ## 8. 라이선스·출처
 
 - 만세력 계산: [lunar-javascript](https://github.com/6tail/lunar-javascript) v1.7.8 (MIT)
-- 폰트: Noto Sans KR / Noto Serif KR (SIL Open Font License) 서브셋
+- 폰트: Noto Sans KR / Noto Serif KR / Jua (SIL Open Font License) 서브셋 — Jua는 말풍선 대사용
 - 디자인·해석 엔진·문장: 이 프로젝트에서 작성
 
 사주 풀이는 오락·자기이해 목적의 참고 자료이며, 의료·법률·투자 판단의 근거가 아닙니다.

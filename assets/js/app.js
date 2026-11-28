@@ -599,8 +599,8 @@ function cutHtml(c) {
 function panelBubble(b) {
   const kind = b.kind === 'think' ? 'think' : b.kind === 'shout' ? 'shout' : b.kind === 'narr' ? 'narr' : 'say';
   const who = b.who === '도사' ? 'dosa' : b.who === '나' ? 'me' : 'other';
-  const label = kind === 'think' || kind === 'narr' ? '' : `<span class="pb-who">${escapeHtml(b.who)}</span>`;
-  return `<div class="pb pb-${kind} who-${who} pos-${b.pos || 'tl'}">${label}<p>${escapeHtml(b.text)}</p></div>`;
+  // 이름표 없이 종이색·테두리·꼬리로만 화자를 구분한다(진짜 웹툰 방식)
+  return `<div class="pb pb-${kind} who-${who} pos-${b.pos || 'tl'}" data-who="${escapeHtml(b.who)}"><p>${escapeHtml(b.text)}</p></div>`;
 }
 
 /* ---------------- 인터랙티브 선택지 ---------------- */
@@ -971,7 +971,7 @@ async function saveCutImage(cut) {
       g.font = '700 23px NoteSansKR, sans-serif';
       g.fillText(who, 56, cy); cy += 32;
     }
-    g.fillStyle = '#ECE8DF'; g.font = who ? '700 33px NoteSerifKR, serif' : '400 29px NoteSansKR, sans-serif';
+    g.fillStyle = '#ECE8DF'; g.font = who ? '400 34px SajuToon, NoteSansKR, sans-serif' : '400 29px NoteSansKR, sans-serif';
     cy = wrapText(g, `“${text}”`, 56, cy + 6, W - 112, 44) + 40;
   }
   g.fillStyle = 'rgba(217,179,108,.16)'; g.fillRect(56, H - 92, W - 112, 1);
@@ -1002,7 +1002,7 @@ async function saveDailyImage(d) {
   g.fillText(d.cupName, 64, IMG_H + 172);
 
   let cy = IMG_H + 240;
-  g.fillStyle = '#ECE8DF'; g.font = '700 38px NoteSerifKR, serif';
+  g.fillStyle = '#ECE8DF'; g.font = '400 36px SajuToon, NoteSansKR, sans-serif';
   cy = wrapText(g, d.line, 64, cy, W - 128, 54) + 54;
   g.fillStyle = '#C9C6BF'; g.font = '400 30px NoteSansKR, sans-serif';
   cy = wrapText(g, `“${d.card.line}”`, 64, cy + 10, W - 128, 44) + 44;
