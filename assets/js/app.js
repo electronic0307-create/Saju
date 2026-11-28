@@ -509,7 +509,7 @@ function toonCardHtml(card) {
   }
   if (card.type === 'spouse') {
     return `<div class="info-card spouse">
-      <div class="ic-head"><span>DESTINY</span><b>운명의 짝 프로필</b></div>
+      <div class="ic-head"><span>PROFILE</span><b>프로필 상세</b></div>
       <div class="spouse-row"><span>외형·분위기</span><p>${escapeHtml(card.spouse.look)}</p></div>
       <div class="spouse-row"><span>직업·생활</span><p>${escapeHtml(card.spouse.job)}</p></div>
       <div class="spouse-row"><span>인연의 결</span><p>${escapeHtml(card.spouse.from)}</p></div>

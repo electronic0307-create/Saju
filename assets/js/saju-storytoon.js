@@ -333,7 +333,7 @@ export function buildStorytoon(chart, report, score, deep) {
         gz: chart.pillars.map(p => p.unknown ? '??' : p.gan + p.zhi),
         narr: [
           `하늘에 새겨진 글자는 이렇게 앉았다. ${chart.pillars.map(p => p.unknown ? '시주(시간 모름)' : `${p.pos}주 ${p.gan}${p.zhi}(${p.ganKor}${p.zhiKor})`).join(', ')}.`,
-          `오행은 ${ohaengTxt} — ${chart.ohaeng.strongest}이 넘치고 ${chart.ohaeng.weakest}이 모자란 구조. 이 여덟 글자가 앞으로 펼쳐질 이야기의 대본이다.`
+          `오행은 ${ohaengTxt} — ${josa(chart.ohaeng.strongest, '이가')} 넘치고 ${josa(chart.ohaeng.weakest, '이가')} 모자란 구조. 이 여덟 글자가 앞으로 펼쳐질 이야기의 대본이다.`
         ],
         bubbles: [DOSA(`${chart.pillars[2].gan}(${GAN_KOR[chart.pillars[2].gan]}) 일간. 이 글자가 네 이야기의 주인공이야.`)],
         foot: `#${chart.ilju} 일주 · #${chart.ohaeng.strongest} 과다 · #${chart.ohaeng.weakest} 부족`
@@ -672,8 +672,9 @@ export function buildStorytoon(chart, report, score, deep) {
       C({
         scene: 'river', H: 'tall', expr: 'neutral', el: '수', badge: '제6화 · 01',
         caption: `대운 타임라인 · 대운수 ${chart.daeun.startAge}`,
+        marks: chart.daeun.list.slice(0, 5).map(d => `${d.startAge}`),
         narr: [
-          `사주는 10년마다 큰 강줄기를 바꾼다. 그게 대운(大運)이다. 지금 ${name}은 ${cur.gz}(${cur.ganKor}${cur.zhiKor}) ${cur.sipsung} 대운, ${cur.startAge}~${cur.endAge}세를 지나는 중.`,
+          `사주는 10년마다 큰 강줄기를 바꾼다. 그게 대운(大運)이다. 지금 ${josa(name, '은는')} ${cur.gz}(${cur.ganKor}${cur.zhiKor}) ${cur.sipsung} 대운, ${cur.startAge}~${cur.endAge}세를 지나는 중.`,
           report.free.daeunNow.body
         ],
         bubbles: [DAEUN_SAY[cur.sipsung] ? ME(DAEUN_SAY[cur.sipsung]) : ME('이 구간, 그냥 지나치지 말자.')],

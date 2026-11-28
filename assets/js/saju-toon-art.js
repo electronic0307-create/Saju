@@ -497,10 +497,12 @@ ${rain(21, H, t, .2)}`,
 ${bust(96, H * .5, 32, t, { animal: o.animal, expr: 'determined', H })}`,
 
   stage: (u, t, H, o) => `${landscape('화', u, H, 13)}
-<path d="M240 0 L180 ${H} L360 ${H} L400 0 Z" fill="url(#beam${u})" opacity=".8"/>
-<circle cx="200" cy="${H * .5}" r="90" fill="url(#gold${u})"/>
-${bust(200, H * .54, 42, t, { animal: o.animal, expr: 'smile', H })}
-<g stroke="${GOLD2}" stroke-opacity=".5" fill="none"><path d="M136 ${H - 42} h128"/><path d="M152 ${H - 42} v14 M184 ${H - 42} v14 M216 ${H - 42} v14 M248 ${H - 42} v14"/></g>
+<path d="M250 0 L196 ${H} L372 ${H} L400 0 Z" fill="url(#beam${u})" opacity=".75"/>
+<circle cx="196" cy="${H * .44}" r="86" fill="url(#gold${u})"/>
+<g opacity=".5">${[[62, H - 26, 15], [104, H - 18, 17], [292, H - 18, 17], [336, H - 26, 15]].map(([x, y, r]) => silhouette(x, y - r, r, t, { H })).join('')}</g>
+${bust(196, H * .44, 32, t, { animal: o.animal, expr: 'smile', H: H - 34 })}
+<g stroke="${GOLD2}" stroke-opacity=".55" stroke-width="1.6" fill="none"><path d="M300 ${H - 30} v-96"/><ellipse cx="300" cy="${H - 132}" rx="9" ry="12"/></g>
+<g stroke="${GOLD2}" stroke-opacity=".4" fill="none"><path d="M150 ${H - 64} h120"/><path d="M164 ${H - 64} v8 M186 ${H - 64} v8 M208 ${H - 64} v8 M230 ${H - 64} v8 M252 ${H - 64} v8"/></g>
 <g fill="${GOLD2}" opacity=".6">${[[120, H * .26, 5], [292, H * .22, 6], [150, H * .78, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`,
 
   boss: (u, t, H, o) => `${interior(t, u, H, { light: 'lamp', warm: true })}
@@ -573,8 +575,8 @@ ${bust(200, H * .5, 34, t, { animal: o.animal, expr: 'smile', H })}
 <path d="M0 ${H * .62} q60 -18 120 0 t120 0 t120 0 t80 0"/>
 <path d="M0 ${H * .72} q70 -20 140 0 t140 0 t120 0"/>
 </g>
-<g>${[0, 1, 2, 3, 4].map(i => `<rect x="${56 + i * 66}" y="${H * .34 + (i % 2) * 10}" width="44" height="30" rx="6" fill="${INK}" fill-opacity=".6" stroke="${GOLD}" stroke-opacity=".35"/>
-  <text x="${76 + i * 66}" y="${H * .34 + 22 + (i % 2) * 10}" text-anchor="middle" font-size="14" fill="${GOLD2}" opacity=".8" font-family="'NoteSerifKR',serif">10</text>`).join('')}</g>
+<g>${[0, 1, 2, 3, 4].map(i => `<rect x="${56 + i * 66}" y="${H * .34 + (i % 2) * 10}" width="46" height="32" rx="7" fill="${INK}" fill-opacity=".62" stroke="${GOLD}" stroke-opacity=".32"/>
+  <text x="${79 + i * 66}" y="${H * .34 + 23 + (i % 2) * 10}" text-anchor="middle" font-size="12" fill="${GOLD2}" opacity=".8" font-family="'NoteSansKR',sans-serif">${(o.marks && o.marks[i]) || ''}살</text>`).join('')}</g>
 ${bust(200, H * .56, 30, t, { animal: o.animal, expr: 'neutral', H })}
 ${twinkles([[90, H * .2, 4], [220, H * .16, 5]], GOLD2, .4)}`,
 
