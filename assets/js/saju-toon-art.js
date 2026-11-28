@@ -66,8 +66,8 @@ export function frame(uid, t, H, body, opt = {}) {
   return `<svg class="toon-svg" viewBox="0 0 400 ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="사주 스토리툰 장면">
 <defs>
 <linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.sky1}"/><stop offset=".62" stop-color="${t.sky2}"/><stop offset="1" stop-color="${t.ink}"/></linearGradient>
-<radialGradient id="glow${uid}" cx="50%" cy="42%" r="58%"><stop offset="0" stop-color="${t.glow}" stop-opacity=".62"/><stop offset="1" stop-color="${t.glow}" stop-opacity="0"/></radialGradient>
-<radialGradient id="gold${uid}" cx="50%" cy="42%" r="52%"><stop offset="0" stop-color="${GOLD}" stop-opacity=".42"/><stop offset="1" stop-color="${GOLD}" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow${uid}" cx="50%" cy="42%" r="46%"><stop offset="0" stop-color="${t.glow}" stop-opacity=".62"/><stop offset="1" stop-color="${t.glow}" stop-opacity="0"/></radialGradient>
+<radialGradient id="gold${uid}" cx="50%" cy="42%" r="46%"><stop offset="0" stop-color="${GOLD}" stop-opacity=".42"/><stop offset="1" stop-color="${GOLD}" stop-opacity="0"/></radialGradient>
 <linearGradient id="floor${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity=".9"/></linearGradient>
 <linearGradient id="beam${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.a2}" stop-opacity=".34"/><stop offset="1" stop-color="${t.a2}" stop-opacity="0"/></linearGradient>
 <filter id="soft${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
