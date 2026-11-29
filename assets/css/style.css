@@ -1682,3 +1682,55 @@ body.unlocked .locked .content { max-height: none; overflow: visible; }
 @media (max-width: 800px) {
   .ai-progress { margin-left: 10px; margin-right: 10px; }
 }
+
+/* ============================================================
+   v8.3 — 네오 K‑민화 포스터 일러스트 프레임 조화
+   밝은 한지 톤 그림이 밤색 카드 위에서 '금박 액자에 끼운 인쇄 포스터'로
+   보이도록 프레임·여백·그림자·스크린톤을 다시 잡는다. (레이아웃·기능 불변)
+   ============================================================ */
+.cut-stage.has-img {
+  background: #0A0B11;
+  box-shadow:
+    0 30px 52px -36px rgba(0, 0, 0, .96),
+    0 0 0 1px rgba(217, 179, 108, .10);
+}
+/* 인쇄 스크린톤은 한지 그림 위에서 과하므로 살짝만 */
+.cut-stage.has-img::before { opacity: .055; }
+/* 이중 금테 액자 + 위아래만 살짝 눌러 주는 그라데이션 */
+.cut-stage.has-img::after {
+  box-shadow:
+    inset 0 0 0 1px rgba(217, 179, 108, .30),
+    inset 0 0 0 8px rgba(6, 8, 13, .20),
+    inset 0 0 0 9px rgba(217, 179, 108, .16),
+    inset 0 0 26px 2px rgba(30, 18, 6, .22);
+  background: linear-gradient(180deg,
+    rgba(7, 9, 15, .24) 0%,
+    rgba(7, 9, 15, 0) 13%,
+    rgba(7, 9, 15, 0) 70%,
+    rgba(7, 9, 15, .44) 100%);
+}
+/* 한지 위에서는 밝은 말풍선 경계가 사라지므로 먹선 한 겹 */
+.over-bubble { border: 1px solid rgba(60, 41, 20, .18); }
+.over-bubble.bub-think { border-color: rgba(214, 211, 203, .45); }
+
+/* 표지 — 밝은 포스터가 위에서 죽지 않게 베일을 아래로 모은다 */
+.toon-cover .cover-veil {
+  background:
+    radial-gradient(120% 72% at 22% 78%, rgba(5, 7, 12, .72), rgba(5, 7, 12, .30) 58%, transparent 82%),
+    linear-gradient(180deg,
+      rgba(5, 7, 12, .06) 0%,
+      rgba(5, 7, 12, .14) 20%,
+      rgba(5, 7, 12, .30) 36%,
+      rgba(5, 7, 12, .56) 50%,
+      rgba(5, 7, 12, .82) 66%,
+      rgba(5, 7, 12, .95) 82%,
+      #05070C 100%);
+}
+.toon-cover .cover-art::after {
+  background: linear-gradient(180deg,
+    rgba(5, 7, 12, .06) 0%,
+    rgba(5, 7, 12, .0) 40%,
+    rgba(5, 7, 12, .30) 74%,
+    rgba(5, 7, 12, .70) 100%);
+}
+.cover-img { object-position: 50% 30%; }
